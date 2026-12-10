@@ -50,6 +50,7 @@ sealed interface AnalysisHomeError {
  * @property loading vrai pendant le téléchargement de la partie saisie.
  * @property linkError erreur de la partie saisie, ou null.
  * @property analyzed parties déjà analysées, les plus récentes d'abord.
+ * @property queue état de la file d'analyse en arrière-plan.
  */
 data class AnalysisHomeUiState(
 	val username: String = "",
@@ -60,7 +61,15 @@ data class AnalysisHomeUiState(
 	val loading: Boolean = false,
 	val linkError: AnalysisHomeError? = null,
 	val analyzed: List<AnalyzedGameSummary> = emptyList(),
-)
+	val queue: AnalysisQueueState = AnalysisQueueState(),
+) {
+	/** Dernières parties ni analysées ni dans la file (« Tout analyser »). */
+	val toAnalyze: List<ArchiveGame>
+		get() {
+			val vAnalyzed = analyzed.map { it.id }.toSet()
+			return recentGames.filter { it.id !in vAnalyzed && !queue.contains(it.id) }
+		}
+}
 
 /**
  * Type d'une partie d'après son lien (« …/game/live/… », « …/game/daily/… »), ou null.
@@ -69,7 +78,7 @@ fun gameKindOf(inUrl: String): GameKind? = GameKind.entries.firstOrNull { inUrl.
 
 /**
  * ViewModel de l'onglet Analyse (accueil d'AnalyzePlus) : dernières parties du joueur, autre partie
- * par lien ou numéro, parties déjà analysées.
+ * par lien ou numéro, parties déjà analysées, file d'analyse en arrière-plan.
  *
  * @property container dépendances de l'application.
  */
@@ -93,6 +102,9 @@ class AnalysisHomeViewModel(private val container: AppContainer) : ViewModel() {
 		}
 		viewModelScope.launch {
 			container.analysisRepository().observeSummaries().collect { vGames -> mutableState.update { it.copy(analyzed = vGames) } }
+		}
+		viewModelScope.launch {
+			container.analysisQueue.state.collect { vQueue -> mutableState.update { it.copy(queue = vQueue) } }
 		}
 		// Texte partagé par une autre application qui n'est pas un lien de partie.
 		viewModelScope.launch {
@@ -183,6 +195,47 @@ class AnalysisHomeViewModel(private val container: AppContainer) : ViewModel() {
 			container.putPendingGame(vGame)
 		}
 		inOnOpen(inGame.id, gameKindOf(inGame.url))
+	}
+
+	/**
+	 * Ajoute une des dernières parties à la file d'analyse en arrière-plan.
+	 */
+	fun enqueue(inGame: ArchiveGame) {
+		val vGame = try {
+			inGame.toGame()
+		} catch (_: IllegalArgumentException) {
+			mutableState.update { it.copy(recentError = AnalysisHomeError.UnreadableGame) }
+			return
+		}
+		container.analysisQueue.enqueue(vGame)
+	}
+
+	/**
+	 * Ajoute à la file toutes les dernières parties qui ne sont pas encore analysées.
+	 */
+	fun enqueueAll() {
+		mutableState.value.toAnalyze.forEach(::enqueue)
+	}
+
+	/**
+	 * Retire une partie en attente de la file.
+	 */
+	fun dequeue(inGameId: Long) {
+		container.analysisQueue.remove(inGameId)
+	}
+
+	/**
+	 * Arrête la file d'analyse.
+	 */
+	fun stopQueue() {
+		container.analysisQueue.stop()
+	}
+
+	/**
+	 * Referme le message d'erreur du moteur.
+	 */
+	fun clearQueueError() {
+		container.analysisQueue.clearError()
 	}
 
 	companion object {

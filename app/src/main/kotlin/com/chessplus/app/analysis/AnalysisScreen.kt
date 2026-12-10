@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -102,6 +103,11 @@ data class AnalysisActions(
 @Composable
 fun AnalysisScreen(inViewModel: AnalysisViewModel, inCoordinates: Boolean, inOnBack: () -> Unit, inOnRetry: (Boolean) -> Unit = {}) {
 	val vState by inViewModel.state.collectAsStateWithLifecycle()
+	// Partie affichée : en tête de file et à pleine puissance ; quittée, elle continue en arrière-plan.
+	DisposableEffect(inViewModel) {
+		inViewModel.onShown()
+		onDispose { inViewModel.onHidden() }
+	}
 	AnalysisContent(
 		vState,
 		inCoordinates,
@@ -359,7 +365,8 @@ private fun BottomBar(inGame: Game, inState: AnalysisUiState, inActions: Analysi
 					PrimaryButton(stringResource(R.string.analysis_reanalyze), inActions.onAnalyze, Modifier.fillMaxWidth())
 				}
 			}
-			!inState.analysisComplete -> PrimaryButton(stringResource(R.string.analysis_analyze), inActions.onAnalyze, Modifier.fillMaxWidth())
+			// Analyse jamais faite, ou arrêtée avant la fin de l'affinage (bilan provisoire).
+			!inState.analysisComplete || inState.provisional -> PrimaryButton(stringResource(R.string.analysis_analyze), inActions.onAnalyze, Modifier.fillMaxWidth())
 		}
 		Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
 			Column(Modifier.weight(1f)) {

@@ -84,4 +84,14 @@ class UciEngineTest {
 			runBlocking { engine("info depth 1 score cp 10 pv e2e4", StringWriter()).analyze(kStandardFen, emptyList(), 18, 1) }
 		}
 	}
+
+	/**
+	 * Changement du nombre de fils entre deux analyses : option envoyée, moteur prêt.
+	 */
+	@Test
+	fun setThreads() = runBlocking {
+		val vCommands = StringWriter()
+		engine("readyok", vCommands).setThreads(3)
+		assertEquals("setoption name Threads value 3\nisready\n", vCommands.toString())
+	}
 }

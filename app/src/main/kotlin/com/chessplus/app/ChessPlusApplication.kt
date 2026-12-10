@@ -1,6 +1,7 @@
 package com.chessplus.app
 
 import android.app.Application
+import com.chessplus.app.analysis.AnalysisService
 import com.chessplus.app.goal.GoalReminder
 import com.chessplus.app.widget.ChessPlusWidget
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class ChessPlusApplication : Application() {
 		super.onCreate()
 		container = AppContainer(this)
 		GoalReminder.createChannel(this)
+		AnalysisService.createChannels(this)
 		scope.launch {
 			val vDao = container.ready().second.userDao()
 			combine(vDao.observeAttemptCount(), vDao.observeSolvedDailyDays(), container.settingsStore.settings.map { it.dailyGoal }) { _, _, _ -> }

@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chessplus.app.analysis.AnalysisHomeScreen
 import com.chessplus.app.analysis.AnalysisHomeViewModel
 import com.chessplus.app.analysis.AnalysisScreen
+import com.chessplus.app.analysis.AnalysisService
 import com.chessplus.app.analysis.AnalysisViewModel
 import com.chessplus.app.game.ChallengeKind
 import com.chessplus.app.game.DailyDays
@@ -81,6 +82,13 @@ fun ChessPlusApp(
 	LaunchedEffect(Unit) {
 		if (!vNavigation.isInitialized) {
 			vNavigation.initialize(if (inContainer.hasPlayer()) Destination.Home else Destination.Level(firstLaunch = true))
+		}
+	}
+	// Notification « Analyses terminées » : ouvre l'onglet Analyse.
+	LaunchedEffect(inOpen, vNavigation.isInitialized) {
+		if (inOpen == AnalysisService.kOpenAnalysis && vNavigation.isInitialized && inContainer.hasPlayer()) {
+			vNavigation.selectTab(NavTab.Analysis)
+			inOnOpened()
 		}
 	}
 	// Widget : ouvre le puzzle du jour une fois la navigation prête (et le joueur créé).

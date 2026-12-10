@@ -1,5 +1,9 @@
 package com.chessplus.app.analysis
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -31,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -42,6 +47,7 @@ import com.chessplus.analysis.chesscom.ArchiveGame
 import com.chessplus.app.R
 import com.chessplus.app.ui.components.Chip
 import com.chessplus.app.ui.components.FloatingNavBar
+import com.chessplus.app.ui.components.GhostButton
 import com.chessplus.app.ui.components.InputField
 import com.chessplus.app.ui.components.ListGroup
 import com.chessplus.app.ui.components.ListRow
@@ -50,9 +56,11 @@ import com.chessplus.app.ui.components.Overline
 import com.chessplus.app.ui.components.PageTitle
 import com.chessplus.app.ui.components.PlainIconButton
 import com.chessplus.app.ui.components.PrimaryButton
+import com.chessplus.app.ui.components.ProgressBar
 import com.chessplus.app.ui.components.SecondaryButton
 import com.chessplus.app.ui.components.Section
 import com.chessplus.app.ui.components.SurfaceCard
+import com.chessplus.app.stats.percent
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.core.chesscom.GameKind
 import com.chessplus.data.analysis.AnalyzedGameSummary
@@ -77,6 +85,11 @@ private val kGameRowHeight = 64.dp
  * @property onOpenRecent ouverture d'une des dernières parties.
  * @property onOpenAnalyzed ouverture d'une partie déjà analysée.
  * @property onTab changement d'onglet.
+ * @property onEnqueue ajout d'une des dernières parties à la file d'analyse.
+ * @property onEnqueueAll ajout de toutes les dernières parties non analysées à la file.
+ * @property onDequeue retrait d'une partie en attente.
+ * @property onStopQueue arrêt de la file.
+ * @property onDismissQueueError message d'erreur du moteur refermé.
  */
 data class AnalysisHomeActions(
 	val onRefreshRecent: () -> Unit,
@@ -86,6 +99,11 @@ data class AnalysisHomeActions(
 	val onOpenRecent: (ArchiveGame) -> Unit,
 	val onOpenAnalyzed: (AnalyzedGameSummary) -> Unit,
 	val onTab: (NavTab) -> Unit,
+	val onEnqueue: (ArchiveGame) -> Unit = {},
+	val onEnqueueAll: () -> Unit = {},
+	val onDequeue: (Long) -> Unit = {},
+	val onStopQueue: () -> Unit = {},
+	val onDismissQueueError: () -> Unit = {},
 )
 
 /**
@@ -94,6 +112,16 @@ data class AnalysisHomeActions(
 @Composable
 fun AnalysisHomeScreen(inViewModel: AnalysisHomeViewModel, inOnOpen: (Long, GameKind?) -> Unit, inOnTab: (NavTab) -> Unit) {
 	val vState by inViewModel.state.collectAsStateWithLifecycle()
+	// Autorisation des notifications demandée au premier ajout à la file (avancement, fin des analyses).
+	val vContext = LocalContext.current
+	var vAsked by rememberSaveable { mutableStateOf(false) }
+	val vPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+	val vAskNotifications = {
+		if (!vAsked && vContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+			vAsked = true
+			vPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+		}
+	}
 	AnalysisHomeContent(
 		vState,
 		System.currentTimeMillis(),
@@ -105,13 +133,19 @@ fun AnalysisHomeScreen(inViewModel: AnalysisHomeViewModel, inOnOpen: (Long, Game
 			onOpenRecent = { inViewModel.openRecent(it, inOnOpen) },
 			onOpenAnalyzed = { inOnOpen(it.id, gameKindOf(it.url)) },
 			onTab = inOnTab,
+			onEnqueue = { vAskNotifications(); inViewModel.enqueue(it) },
+			onEnqueueAll = { vAskNotifications(); inViewModel.enqueueAll() },
+			onDequeue = inViewModel::dequeue,
+			onStopQueue = inViewModel::stopQueue,
+			onDismissQueueError = inViewModel::clearQueueError,
 		),
 	)
 }
 
 /**
- * Contenu de l'onglet Analyse, sans état métier (prévisualisable) : dernières parties du joueur (ou la
- * carte qui demande son pseudo), autre partie par lien ou numéro, puis les autres parties analysées.
+ * Contenu de l'onglet Analyse, sans état métier (prévisualisable) : carte de la file d'analyse en
+ * arrière-plan pendant son travail, dernières parties du joueur (ou la carte qui demande son pseudo),
+ * autre partie par lien ou numéro, puis les autres parties analysées.
  *
  * @param inState état de l'écran.
  * @param inNowMs heure actuelle (millisecondes), pour l'ancienneté des parties.
@@ -135,6 +169,12 @@ fun AnalysisHomeContent(inState: AnalysisHomeUiState, inNowMs: Long, inActions: 
 					Chip(inState.username, inIcon = R.drawable.ic_ln_user)
 				}
 			}
+			val vQueueError = inState.queue.error
+			if (inState.queue.active) {
+				QueueCard(inState.queue, inActions.onStopQueue)
+			} else if (vQueueError != null) {
+				QueueErrorCard(vQueueError, inActions.onDismissQueueError)
+			}
 			if (inState.username.isEmpty()) {
 				UsernameCard(inActions.onSaveUsername)
 			} else {
@@ -151,6 +191,56 @@ fun AnalysisHomeContent(inState: AnalysisHomeUiState, inNowMs: Long, inActions: 
 			}
 		}
 		FloatingNavBar(NavTab.Analysis, inActions.onTab)
+	}
+}
+
+/**
+ * Carte de la file d'analyse en arrière-plan : partie en cours et rang dans la série, avancement de la
+ * série, rappel que les puzzles restent jouables, bouton « Arrêter ».
+ */
+@Composable
+private fun QueueCard(inQueue: AnalysisQueueState, inOnStop: () -> Unit) {
+	val vColors = ChessPlusTheme.colors
+	val vGame = inQueue.current?.game
+	SurfaceCard {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text(stringResource(R.string.queue_card_title), style = ChessPlusTheme.typography.heading, color = vColors.ink, modifier = Modifier.weight(1f))
+			Text(percent(inQueue.fraction), style = ChessPlusTheme.typography.moves, color = vColors.ink)
+		}
+		val vTotal = inQueue.batchTotal.coerceAtLeast(1)
+		Text(
+			vGame?.let { stringResource(R.string.queue_card_text, (inQueue.batchDone + 1).coerceAtMost(vTotal), vTotal, "${it.white.name} – ${it.black.name}") }
+				?: stringResource(R.string.queue_progress_waiting),
+			style = ChessPlusTheme.typography.small,
+			color = vColors.inkMuted,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.padding(top = ChessPlusTheme.spacing.space1),
+		)
+		ProgressBar(inQueue.fraction, Modifier.padding(vertical = ChessPlusTheme.spacing.space3))
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space3)) {
+			Text(stringResource(R.string.queue_card_tip), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, modifier = Modifier.weight(1f))
+			SecondaryButton(stringResource(R.string.queue_stop), inOnStop, inIcon = R.drawable.ic_ln_close)
+		}
+	}
+}
+
+/**
+ * Message d'erreur du moteur qui a arrêté la file, refermable.
+ */
+@Composable
+private fun QueueErrorCard(inError: EngineError, inOnDismiss: () -> Unit) {
+	val vColors = ChessPlusTheme.colors
+	SurfaceCard {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
+			Text(
+				stringResource(if (inError == EngineError.Unavailable) R.string.analysis_engine_unavailable else R.string.analysis_engine_failed),
+				style = ChessPlusTheme.typography.small,
+				color = vColors.danger,
+				modifier = Modifier.weight(1f),
+			)
+			PlainIconButton(R.drawable.ic_ln_close, stringResource(R.string.queue_dismiss), inOnDismiss)
+		}
 	}
 }
 
@@ -183,6 +273,9 @@ private fun RecentGamesSection(inState: AnalysisHomeUiState, inNowMs: Long, inAc
 	Column(verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1)) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Overline(stringResource(R.string.analysis_recent), Modifier.weight(1f))
+			if (inState.toAnalyze.isNotEmpty()) {
+				GhostButton(stringResource(R.string.queue_all), inActions.onEnqueueAll)
+			}
 			PlainIconButton(R.drawable.ic_ln_replay, stringResource(R.string.analysis_refresh), inActions.onRefreshRecent)
 		}
 		val vError = inState.recentError
@@ -200,7 +293,7 @@ private fun RecentGamesSection(inState: AnalysisHomeUiState, inNowMs: Long, inAc
 			else -> {
 				vError?.let { Text(errorText(it), style = ChessPlusTheme.typography.small, color = vColors.danger) }
 				val vAnalyzed = inState.analyzed.associateBy { it.id }
-				ListGroup(inRows = inState.recentGames.map { vGame -> { RecentRow(vGame, inState.username, inNowMs, vAnalyzed[vGame.id]) { inActions.onOpenRecent(vGame) } } })
+				ListGroup(inRows = inState.recentGames.map { vGame -> { RecentRow(vGame, inState.username, inNowMs, vAnalyzed[vGame.id], inState.queue, inActions) } })
 			}
 		}
 	}
@@ -209,14 +302,16 @@ private fun RecentGamesSection(inState: AnalysisHomeUiState, inNowMs: Long, inAc
 /**
  * Ligne d'une des dernières parties, du point de vue du joueur : issue dans une tuile, adversaire et
  * son classement, cadence et ancienneté ; à droite, la précision du joueur si la partie est déjà
- * analysée, sinon un chevron.
+ * analysée, son avancement si elle est en cours d'analyse, une horloge (qui la retire) si elle est en
+ * attente, sinon un « plus » qui l'ajoute à la file.
  */
 @Composable
-private fun RecentRow(inGame: ArchiveGame, inUsername: String, inNowMs: Long, inAnalyzed: AnalyzedGameSummary?, inOnClick: () -> Unit) {
+private fun RecentRow(inGame: ArchiveGame, inUsername: String, inNowMs: Long, inAnalyzed: AnalyzedGameSummary?, inQueue: AnalysisQueueState, inActions: AnalysisHomeActions) {
 	val vColors = ChessPlusTheme.colors
 	val vBlack = inGame.isBlack(inUsername)
 	val vOpponent = if (vBlack) inGame.white else inGame.black
-	ListRow(inOnClick = inOnClick, inMinHeight = kGameRowHeight) {
+	val vCurrent = inQueue.current?.takeIf { it.game.id == inGame.id }
+	ListRow(inOnClick = { inActions.onOpenRecent(inGame) }, inMinHeight = kGameRowHeight) {
 		ResultTile(outcome(inGame.result, vBlack))
 		Column(Modifier.weight(1f)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,8 +335,13 @@ private fun RecentRow(inGame: ArchiveGame, inUsername: String, inNowMs: Long, in
 				Icon(painterResource(R.drawable.ic_ln_check), contentDescription = stringResource(R.string.analysis_analyzed_mark), tint = vColors.accent, modifier = Modifier.size(16.dp))
 				Text(vAccuracy?.let(::formatAccuracy) ?: "–", style = ChessPlusTheme.typography.moves, color = vColors.ink)
 			}
+		} else if (vCurrent != null) {
+			// En cours d'analyse : avancement de la partie en `accent`.
+			Text(percent(vCurrent.fraction), style = ChessPlusTheme.typography.movesSmall, color = vColors.accent, modifier = Modifier.padding(end = ChessPlusTheme.spacing.space2))
+		} else if (inQueue.pending.any { it.id == inGame.id }) {
+			PlainIconButton(R.drawable.ic_ln_clock, stringResource(R.string.queue_remove), { inActions.onDequeue(inGame.id) })
 		} else {
-			Icon(painterResource(R.drawable.ic_ln_chevron), contentDescription = null, tint = vColors.inkMuted, modifier = Modifier.size(20.dp))
+			PlainIconButton(R.drawable.ic_ln_plus, stringResource(R.string.queue_add), { inActions.onEnqueue(inGame) })
 		}
 	}
 }

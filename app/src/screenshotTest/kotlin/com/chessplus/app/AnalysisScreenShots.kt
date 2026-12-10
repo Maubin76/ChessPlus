@@ -10,6 +10,7 @@ import com.chessplus.analysis.engine.Score
 import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.game.GameReplay
 import com.chessplus.analysis.game.Player
+import com.chessplus.analysis.review.AnalysisPass
 import com.chessplus.analysis.review.GameReviewer
 import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.analysis.AnalysisActions
@@ -17,7 +18,9 @@ import com.chessplus.app.analysis.AnalysisContent
 import com.chessplus.app.analysis.AnalysisHomeActions
 import com.chessplus.app.analysis.AnalysisHomeContent
 import com.chessplus.app.analysis.AnalysisHomeUiState
+import com.chessplus.app.analysis.AnalysisQueueState
 import com.chessplus.app.analysis.AnalysisUiState
+import com.chessplus.app.analysis.QueueProgress
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.core.rules.kStandardFen
 import com.chessplus.data.analysis.AnalyzedGameSummary
@@ -121,6 +124,33 @@ fun AnalysisHomeLoadingShot() = ChessPlusTheme(inDarkTheme = true) {
 @Composable
 fun AnalysisHomeLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 	AnalysisHomeContent(AnalysisHomeUiState(username = "Morphy", recentGames = kRecent, analyzed = kAnalyzed), kNow, kHomeActions)
+}
+
+/** Partie fictive tirée d'une des dernières parties (sans coups : seuls les joueurs comptent dans la file). */
+private fun queuedGame(inGame: ArchiveGame): Game = Game(inGame.id, inGame.url, inGame.white, inGame.black, inGame.result, null, null, inGame.timeControl, null, kStandardFen, emptyList())
+
+/** File d'analyse : deuxième partie en cours d'affinage, deux en attente. */
+private val kQueue = AnalysisQueueState(
+	pending = listOf(queuedGame(kRecent[2]), queuedGame(kRecent[3])),
+	current = QueueProgress(queuedGame(kRecent[1]), AnalysisPass.Refine, 18, 30, emptyList(), null),
+	batchDone = 1,
+	batchTotal = 4,
+)
+
+/** Onglet Analyse pendant l'analyse en arrière-plan : carte de la file, avancement et attente dans les lignes. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisHomeQueueShot() = ChessPlusTheme {
+	AnalysisHomeContent(AnalysisHomeUiState(username = "Morphy", recentGames = kRecent + kRecent[0].copy(id = 5L, endTime = (kNow - 50 * 3_600_000) / 1000), analyzed = kAnalyzed, queue = kQueue), kNow, kHomeActions)
+}
+
+/** Onglet Analyse pendant l'analyse en arrière-plan, en grande police. */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun AnalysisHomeQueueLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
+	AnalysisHomeContent(AnalysisHomeUiState(username = "Morphy", recentGames = kRecent, analyzed = kAnalyzed, queue = kQueue), kNow, kHomeActions)
 }
 
 /** Analyse terminée, sur l'imprécision 3… Fg4 : flèche du meilleur coup, pastille, commentaire. */

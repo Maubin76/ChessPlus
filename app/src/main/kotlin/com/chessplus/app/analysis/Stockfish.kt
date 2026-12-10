@@ -32,6 +32,12 @@ object Stockfish {
 	fun threads(): Int = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)
 
 	/**
+	 * Retourne le nombre de fils de calcul en arrière-plan : la moitié des cœurs (puzzles fluides,
+	 * téléphone moins chaud).
+	 */
+	fun backgroundThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+
+	/**
 	 * Lance Stockfish.
 	 *
 	 * @throws EngineException si le moteur est absent (appareil non ARM 64 bits) ou ne démarre pas.

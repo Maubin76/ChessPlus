@@ -83,6 +83,28 @@
 	<string name="analysis_line_best">Meilleure suite</string>
 	<string name="analysis_line_expected">Suite prévue</string>
 
+	<!-- File d'analyse -->
+	<string name="queue_channel_progress">Analyse en cours</string>
+	<string name="queue_channel_progress_detail">Avancement de l’analyse de tes parties, pendant le calcul.</string>
+	<string name="queue_channel_done">Analyses terminées</string>
+	<string name="queue_channel_done_detail">Un message quand toutes les parties demandées sont analysées.</string>
+	<string name="queue_progress_title">Analyse des parties</string>
+	<string name="queue_progress_text">Partie %1$d/%2$d · %3$s – %4$s</string>
+	<string name="queue_progress_waiting">Préparation…</string>
+	<string name="queue_stop">Arrêter</string>
+	<string name="queue_done_title">Analyses terminées</string>
+	<plurals name="queue_done_text">
+		<item quantity="one">%d partie analysée, prête à revoir</item>
+		<item quantity="other">%d parties analysées, prêtes à revoir</item>
+	</plurals>
+	<string name="queue_card_title">Analyse en arrière-plan</string>
+	<string name="queue_card_text">Partie %1$d/%2$d · %3$s</string>
+	<string name="queue_card_tip">Tu peux faire des puzzles en attendant.</string>
+	<string name="queue_add">Ajouter à la file d’analyse</string>
+	<string name="queue_remove">Retirer de la file d’analyse</string>
+	<string name="queue_all">Tout analyser</string>
+	<string name="queue_dismiss">Fermer</string>
+
 	<!-- Mes erreurs -->
 	<string name="analysis_retry_title">Réessayer tes erreurs</string>
 	<plurals name="analysis_retry_count">

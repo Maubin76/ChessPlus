@@ -72,6 +72,7 @@ class GameAnalyzer(private val engine: Engine) {
 	 * @param inSkipRefine positions (nombre de demi-coups joués) que la passe normale n'analyse pas ;
 	 *   lu au début de la passe normale (le livre d'ouvertures peut se charger pendant la passe rapide).
 	 * @param inLineCount nombre de lignes de jeu par position.
+	 * @param inBeforePosition appelé avant chaque position (par exemple pour changer la puissance du moteur).
 	 * @return les analyses, émises au fur et à mesure : d'abord une par position (passe rapide), puis
 	 *   celles qui remplacent les analyses rapides (passe normale).
 	 */
@@ -81,14 +82,17 @@ class GameAnalyzer(private val engine: Engine) {
 		inMaxTimeMs: Long?,
 		inSkipRefine: suspend () -> Set<Int>,
 		inLineCount: Int = kDefaultLineCount,
+		inBeforePosition: suspend () -> Unit = {},
 	): Flow<AnalysisUpdate> = flow {
 		engine.newGame()
 		for (vPly in 0..inGame.moves.size) {
+			inBeforePosition()
 			emit(AnalysisUpdate(AnalysisPass.Quick, analyzePosition(inGame, vPly, kQuickDepth, inLineCount, kQuickMaxTimeMs)))
 		}
 		val vSkip = inSkipRefine()
 		for (vPly in 0..inGame.moves.size) {
 			if (vPly !in vSkip) {
+				inBeforePosition()
 				emit(AnalysisUpdate(AnalysisPass.Refine, analyzePosition(inGame, vPly, inDepth, inLineCount, inMaxTimeMs)))
 			}
 		}

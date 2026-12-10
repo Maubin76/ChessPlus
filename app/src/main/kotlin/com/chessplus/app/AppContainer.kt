@@ -1,26 +1,33 @@
 package com.chessplus.app
 
 import android.content.Context
-import com.chessplus.app.game.ChallengeKind
 import com.chessplus.analysis.chesscom.ChessComClient
+import com.chessplus.analysis.engine.Engine
 import com.chessplus.analysis.engine.UciEngine
 import com.chessplus.analysis.game.Game
+import com.chessplus.analysis.review.AnalysisSpeed
+import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.OpeningBook
 import com.chessplus.analysis.review.OpeningBookLoader
+import com.chessplus.analysis.review.PositionAnalysis
+import com.chessplus.app.analysis.AnalysisQueue
+import com.chessplus.app.analysis.AnalysisQueueHost
+import com.chessplus.app.analysis.AnalysisService
 import com.chessplus.app.analysis.EngineCheckUi
 import com.chessplus.app.analysis.Stockfish
 import com.chessplus.app.analysis.checkEngine
+import com.chessplus.app.game.ChallengeKind
 import com.chessplus.app.game.ChallengeStore
 import com.chessplus.app.game.DailyDays
 import com.chessplus.app.game.DailyStore
 import com.chessplus.app.game.GameMode
-import com.chessplus.app.goal.DailyGoal
-import com.chessplus.app.goal.GoalProgress
 import com.chessplus.app.game.ProgressStore
 import com.chessplus.app.game.PuzzleProvider
 import com.chessplus.app.game.RecordedResult
 import com.chessplus.app.game.SavedSession
 import com.chessplus.app.game.SessionStore
+import com.chessplus.app.goal.DailyGoal
+import com.chessplus.app.goal.GoalProgress
 import com.chessplus.app.settings.SettingsStore
 import com.chessplus.app.stats.StatsCalculator
 import com.chessplus.core.puzzle.Puzzle
@@ -30,6 +37,7 @@ import com.chessplus.core.rating.Glicko2RatingSystem
 import com.chessplus.core.rating.PlayerRating
 import com.chessplus.core.rules.ChessRules
 import com.chessplus.core.rules.defaultChessRules
+import com.chessplus.data.analysis.AnalysisRepository
 import com.chessplus.data.createPuzzleDatabase
 import com.chessplus.data.createUserDatabase
 import com.chessplus.data.installPuzzleDatabase
@@ -39,21 +47,22 @@ import com.chessplus.data.selection.SelectionCriteria
 import com.chessplus.data.user.ActiveSessionEntity
 import com.chessplus.data.user.ChallengeRunEntity
 import com.chessplus.data.user.DailyPuzzleEntity
-import com.chessplus.data.user.UserBackup
-import com.chessplus.data.analysis.AnalysisRepository
 import com.chessplus.data.user.PlayerEntity
 import com.chessplus.data.user.ProgressRepository
+import com.chessplus.data.user.UserBackup
 import com.chessplus.data.user.UserDatabase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Dépendances de l'application, créées une fois pour toutes (injection manuelle).
@@ -311,6 +320,29 @@ class AppContainer(private val context: Context) {
 	 * Retourne et oublie la partie en attente d'identifiant [inGameId], ou null.
 	 */
 	fun takePendingGame(inGameId: Long): Game? = synchronized(pendingGames) { pendingGames.remove(inGameId) }
+
+	/** Portée du travail de fond de l'application (file d'analyse). */
+	private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+	/** File d'analyse des parties, unique pour l'application (service Android au premier plan pendant le travail). */
+	val analysisQueue: AnalysisQueue by lazy {
+		AnalysisQueue(
+			backgroundScope,
+			object : AnalysisQueueHost {
+				override val speed: AnalysisSpeed
+					get() = settingsStore.settings.value.analysisSpeed
+				override val fullThreads: Int = Stockfish.threads()
+				override val backgroundThreads: Int = Stockfish.backgroundThreads()
+				override suspend fun startEngine(): Engine = this@AppContainer.startEngine()
+				override fun engineAvailable(): Boolean = this@AppContainer.engineAvailable()
+				override suspend fun openingBook(): OpeningBook = this@AppContainer.openingBook()
+				override suspend fun save(inGame: Game, inAnalysis: List<PositionAnalysis>, inReview: GameReview) =
+					analysisRepository().save(inGame, inAnalysis, inReview, System.currentTimeMillis())
+				override fun onActive() = AnalysisService.start(context)
+				override fun onBatchDone(inCount: Int) = AnalysisService.notifyDone(context, inCount)
+			},
+		)
+	}
 
 	/** Texte partagé par une autre application (lien de partie) qui n'a pas pu être lu, à montrer dans l'onglet Analyse. */
 	val sharedAnalysisText = MutableStateFlow<String?>(null)

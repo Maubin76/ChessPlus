@@ -75,4 +75,12 @@ interface Engine : AutoCloseable {
 	 * @throws EngineException si le moteur ne répond plus.
 	 */
 	suspend fun analyze(inStartFen: String, inMoves: List<String>, inDepth: Int, inLineCount: Int, inMaxTimeMs: Long? = null): EngineResult
+
+	/**
+	 * Change le nombre de fils de calcul entre deux analyses (sans effet par défaut).
+	 *
+	 * @param inThreads nombre de fils.
+	 * @throws EngineException si le moteur ne répond plus.
+	 */
+	suspend fun setThreads(inThreads: Int) = Unit
 }

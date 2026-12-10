@@ -6,21 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.chessplus.analysis.chesscom.ChessComException
-import com.chessplus.analysis.engine.Engine
-import com.chessplus.analysis.engine.EngineException
 import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.review.AnalysisPass
-import com.chessplus.analysis.review.GameAnalyzer
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.GameReviewer
-import com.chessplus.analysis.review.OpeningBook
 import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.AppContainer
 import com.chessplus.core.chesscom.GameKind
 import com.chessplus.core.chesscom.GameReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,9 +79,9 @@ data class AnalysisUiState(
 
 /**
  * ViewModel de l'écran d'analyse d'une partie (repris d'AnalyzePlus) : relit une partie déjà analysée,
- * ou analyse la partie confiée par l'onglet Analyse (téléchargée de nouveau après la mort du
- * processus), position par position avec la vitesse des réglages, puis l'enregistre. Le moteur est
- * arrêté quand l'écran est quitté.
+ * ou confie à la file d'analyse de l'application la partie choisie dans l'onglet Analyse (téléchargée
+ * de nouveau après la mort du processus) et suit son avancement. L'analyse continue quand l'écran
+ * est quitté ; la partie est relue depuis la base une fois enregistrée.
  *
  * @property container dépendances de l'application.
  * @property gameId identifiant Chess.com de la partie.
@@ -99,14 +94,18 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	/** État de l'écran. */
 	val state: StateFlow<AnalysisUiState> = mutableState.asStateFlow()
 
-	/** Chargement ou analyse en cours. */
+	/** File d'analyse de l'application. */
+	private val queue = container.analysisQueue
+
+	/** Chargement en cours. */
 	private var job: Job? = null
 
-	/** Moteur, lancé à la première analyse. */
-	private var engine: Engine? = null
+	/** Vrai si l'écran attend l'analyse de sa partie par la file. */
+	private var tracking = false
 
 	init {
 		load()
+		viewModelScope.launch { queue.state.collect(::follow) }
 		viewModelScope.launch {
 			container.analysisRepository().observeSolved(gameId).collect { vSolved -> mutableState.update { it.copy(solved = vSolved) } }
 		}
@@ -117,20 +116,15 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 
 	/**
 	 * Charge la partie : depuis la base si elle est déjà analysée (sans relancer le moteur), sinon
-	 * depuis l'onglet Analyse ou Chess.com, puis l'analyse.
+	 * depuis la file, l'onglet Analyse ou Chess.com, puis la confie à la file.
 	 */
 	fun load() {
 		job?.cancel()
 		mutableState.update { it.copy(loadError = null) }
 		job = viewModelScope.launch {
-			val vSaved = container.analysisRepository().load(gameId)
-			if (vSaved != null && vSaved.analysis.size == vSaved.game.moves.size + 1) {
-				mutableState.update { it.copy(game = vSaved.game, analysis = vSaved.analysis, flipped = isUserBlack(vSaved.game)) }
-				val vReview = withContext(Dispatchers.Default) { GameReviewer(container.openingBook()).review(vSaved.game, vSaved.analysis) }
-				mutableState.update { it.copy(review = vReview) }
-				return@launch
-			}
-			val vGame = container.takePendingGame(gameId) ?: try {
+			if (showSaved()) return@launch
+			val vQueued = queue.state.value.let { vState -> vState.current?.game?.takeIf { it.id == gameId } ?: vState.pending.firstOrNull { it.id == gameId } }
+			val vGame = vQueued ?: container.takePendingGame(gameId) ?: try {
 				container.chessComClient.fetchGame(GameReference(gameId, kind))
 			} catch (vError: ChessComException) {
 				mutableState.update { it.copy(loadError = vError) }
@@ -142,66 +136,90 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	/**
-	 * Analyse la partie ouverte en deux passes : une passe rapide, qui donne un bilan provisoire, puis la
-	 * passe normale (vitesse des réglages), qui affine chaque position hors de la théorie et met le bilan à
-	 * jour régulièrement ; la partie est enregistrée une fois l'affinage terminé.
+	 * Affiche la partie enregistrée si son analyse est complète, et retourne vrai dans ce cas.
+	 */
+	private suspend fun showSaved(): Boolean {
+		val vSaved = container.analysisRepository().load(gameId)
+		if (vSaved == null || vSaved.analysis.size != vSaved.game.moves.size + 1) return false
+		val vFirst = mutableState.value.game == null
+		mutableState.update {
+			it.copy(
+				game = vSaved.game,
+				analysis = vSaved.analysis,
+				analyzing = false,
+				pass = null,
+				provisional = false,
+				engineError = null,
+				flipped = if (vFirst) isUserBlack(vSaved.game) else it.flipped,
+			)
+		}
+		val vReview = withContext(Dispatchers.Default) { GameReviewer(container.openingBook()).review(vSaved.game, vSaved.analysis) }
+		mutableState.update { it.copy(review = vReview) }
+		return true
+	}
+
+	/**
+	 * Confie la partie ouverte à la file d'analyse, en tête (deux passes : bilan provisoire, puis
+	 * affinage ; enregistrement une fois l'affinage terminé).
 	 */
 	fun analyze() {
 		val vGame = mutableState.value.game ?: return
-		job?.cancel()
+		tracking = true
 		mutableState.update {
 			it.copy(analyzing = true, analysis = emptyList(), review = null, engineError = null, pass = AnalysisPass.Quick, refined = 0, refineTotal = 0, provisional = false)
 		}
-		// Livre d'ouvertures chargé pendant la passe rapide : il désigne les positions à ne pas affiner.
-		val vBook = viewModelScope.async { container.openingBook() }
-		val vSpeed = container.settingsStore.settings.value.analysisSpeed
-		val vCount = vGame.moves.size + 1
-		job = viewModelScope.launch {
-			try {
-				val vEngine = engine ?: container.startEngine().also { engine = it }
-				var vSinceReview = 0
-				val vSkip: suspend () -> Set<Int> = {
-					vBook.await().lightPositions(vGame).also { vLight -> mutableState.update { it.copy(refineTotal = vCount - vLight.size) } }
-				}
-				GameAnalyzer(vEngine).analyzeInTwoPasses(vGame, vSpeed.depth, vSpeed.maxTimeMs, vSkip).collect { vUpdate ->
-					when (vUpdate.pass) {
-						AnalysisPass.Quick -> {
-							mutableState.update { it.copy(analysis = it.analysis + vUpdate.position) }
-							if (mutableState.value.analysis.size == vCount) {
-								val vReview = review(vGame, mutableState.value.analysis, vBook.await())
-								mutableState.update { it.copy(review = vReview, provisional = true, pass = AnalysisPass.Refine) }
-							}
-						}
-						AnalysisPass.Refine -> {
-							mutableState.update { vState ->
-								vState.copy(analysis = vState.analysis.toMutableList().also { it[vUpdate.position.ply] = vUpdate.position }, refined = vState.refined + 1)
-							}
-							vSinceReview++
-							if (vSinceReview >= kReviewEvery) {
-								vSinceReview = 0
-								val vReview = review(vGame, mutableState.value.analysis, vBook.await())
-								mutableState.update { it.copy(review = vReview) }
-							}
-						}
-					}
-				}
-				val vAnalysis = mutableState.value.analysis
-				val vReview = review(vGame, vAnalysis, vBook.await())
-				mutableState.update { it.copy(analyzing = false, review = vReview, pass = null, provisional = false) }
-				container.analysisRepository().save(vGame, vAnalysis, vReview, System.currentTimeMillis())
-			} catch (_: EngineException) {
-				mutableState.update { it.copy(analyzing = false, pass = null, engineError = if (container.engineAvailable()) EngineError.Failed else EngineError.Unavailable) }
-				engine?.close()
-				engine = null
+		queue.focus(gameId)
+		queue.enqueue(vGame, inFront = true)
+	}
+
+	/**
+	 * Recopie l'avancement de la partie depuis la file : progression pendant l'analyse, relecture de la
+	 * base une fois enregistrée, erreur du moteur, ou analyse arrêtée (bilan provisoire gardé).
+	 */
+	private fun follow(inQueue: AnalysisQueueState) {
+		if (!tracking) return
+		val vCurrent = inQueue.current?.takeIf { it.game.id == gameId }
+		when {
+			vCurrent != null -> mutableState.update {
+				val vRefining = vCurrent.pass == AnalysisPass.Refine
+				it.copy(
+					analyzing = true,
+					analysis = vCurrent.analysis,
+					review = vCurrent.review,
+					pass = vCurrent.pass,
+					refined = if (vRefining) vCurrent.done else 0,
+					refineTotal = if (vRefining) vCurrent.total else 0,
+					provisional = vCurrent.review != null,
+					engineError = null,
+				)
+			}
+			inQueue.pending.any { it.id == gameId } -> mutableState.update { it.copy(analyzing = true, pass = AnalysisPass.Quick, engineError = null) }
+			inQueue.lastSavedId == gameId -> {
+				tracking = false
+				viewModelScope.launch { showSaved() }
+			}
+			else -> {
+				tracking = false
+				mutableState.update { it.copy(analyzing = false, pass = null, engineError = inQueue.error) }
 			}
 		}
 	}
 
 	/**
-	 * Établit le bilan d'une analyse complète, hors du fil principal.
+	 * Appelé quand l'écran s'affiche : la partie reprend la tête de la file et toute la puissance du moteur.
 	 */
-	private suspend fun review(inGame: Game, inAnalysis: List<PositionAnalysis>, inBook: OpeningBook): GameReview =
-		withContext(Dispatchers.Default) { GameReviewer(inBook).review(inGame, inAnalysis) }
+	fun onShown() {
+		queue.focus(gameId)
+		val vGame = mutableState.value.game ?: return
+		if (queue.state.value.pending.any { it.id == gameId }) queue.enqueue(vGame, inFront = true)
+	}
+
+	/**
+	 * Appelé quand l'écran est quitté : l'analyse continue en arrière-plan, sur la moitié des cœurs.
+	 */
+	fun onHidden() {
+		queue.unfocus(gameId)
+	}
 
 	/**
 	 * Affiche une position de la partie (nombre de demi-coups joués, ramené entre 0 et le nombre de coups).
@@ -226,18 +244,13 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	/**
-	 * Arrête l'analyse et le moteur quand l'écran est définitivement quitté.
+	 * Écran définitivement quitté : l'analyse continue dans la file, en arrière-plan.
 	 */
 	override fun onCleared() {
-		job?.cancel()
-		engine?.close()
-		engine = null
+		queue.unfocus(gameId)
 	}
 
 	companion object {
-		/** Positions affinées entre deux mises à jour du bilan provisoire. */
-		private const val kReviewEvery = 8
-
 		/**
 		 * Retourne la fabrique du ViewModel.
 		 */

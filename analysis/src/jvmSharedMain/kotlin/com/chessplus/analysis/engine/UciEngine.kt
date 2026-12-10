@@ -75,6 +75,15 @@ class UciEngine(
 	}
 
 	/**
+	 * Change le nombre de fils de calcul (option UCI « Threads ») et attend que le moteur soit prêt.
+	 */
+	override suspend fun setThreads(inThreads: Int) = exclusive {
+		send("setoption name Threads value $inThreads")
+		send("isready")
+		waitFor("readyok")
+	}
+
+	/**
 	 * Prévient le moteur qu'une nouvelle partie commence.
 	 */
 	override suspend fun newGame() = exclusive {
