@@ -1,5 +1,7 @@
 package com.chessplus.app.game
 
+import com.chessplus.analysis.review.MoveClass
+import com.chessplus.core.model.Move
 import com.chessplus.core.puzzle.Puzzle
 import com.chessplus.core.puzzle.PuzzleResult
 import com.chessplus.core.puzzle.PuzzleSnapshot
@@ -167,4 +169,51 @@ interface SessionStore {
 	 * Efface le problème en cours.
 	 */
 	suspend fun clear()
+}
+
+/**
+ * Erreur d'une partie analysée, prête à rejouer dans le mode « Mes erreurs ».
+ *
+ * @property puzzle puzzle de deux coups : le coup de l'adversaire dans la partie, puis le meilleur coup
+ *   (les coups presque aussi bons sont dans [Puzzle.alternatives]).
+ * @property moveNumber numéro du coup fautif dans la partie (« Coup 14 »).
+ * @property playedSan coup joué dans la partie, en notation algébrique.
+ * @property playedClass classification du coup joué.
+ */
+data class MistakeItem(val puzzle: Puzzle, val moveNumber: Int, val playedSan: String, val playedClass: MoveClass)
+
+/**
+ * Source des erreurs du mode « Mes erreurs » et juge des coups inattendus.
+ */
+interface MistakeStore {
+	/**
+	 * Retourne la prochaine erreur pas encore retrouvée hors de [inServed] (déjà proposées pendant la
+	 * session), ou null s'il n'y en a plus.
+	 */
+	suspend fun next(inServed: Set<String>): MistakeItem?
+
+	/**
+	 * Juge un coup qui n'est ni le meilleur ni un coup accepté : vrai si le moteur l'estime presque
+	 * aussi bon que le meilleur (perte d'au plus un coup « excellent »). Faux sans moteur.
+	 */
+	suspend fun judge(inPuzzleId: String, inMove: Move): Boolean
+
+	/**
+	 * Note qu'une erreur a été retrouvée : elle sort de la liste.
+	 */
+	suspend fun markSolved(inPuzzleId: String)
+
+	/**
+	 * Libère le moteur quand l'écran est quitté.
+	 */
+	fun close() = Unit
+
+	companion object {
+		/** Aucune erreur (modes autres que « Mes erreurs »). */
+		val kNone: MistakeStore = object : MistakeStore {
+			override suspend fun next(inServed: Set<String>): MistakeItem? = null
+			override suspend fun judge(inPuzzleId: String, inMove: Move): Boolean = false
+			override suspend fun markSolved(inPuzzleId: String) = Unit
+		}
+	}
 }

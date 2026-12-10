@@ -12,6 +12,7 @@ import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.core.rules.kStandardFen
 import com.chessplus.data.analysis.AnalysisCodec
 import com.chessplus.data.analysis.AnalysisRepository
+import com.chessplus.data.analysis.MistakeRef
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -127,5 +128,24 @@ class AnalysisRepositoryTest {
 		val vLines = listOf(EngineLine(1, 20, Score.Centipawns(12), listOf("e2e4", "e7e5")), EngineLine(2, 20, Score.Mate(2, false), emptyList()))
 		assertEquals(vLines, AnalysisCodec.decodeLines(AnalysisCodec.encodeLines(vLines, 8)))
 		assertEquals(emptyList(), AnalysisCodec.decodeLines(""))
+	}
+
+	/**
+	 * Vérifie les erreurs à rejouer : camp du joueur selon son pseudo, coups de ce camp seulement, erreurs
+	 * retrouvées exclues, parties récentes d'abord, limitation à une partie.
+	 */
+	@Test
+	fun mistakeRefs() = runBlocking<Unit> {
+		// Partie 42 : gaffe des noirs au 4e demi-coup (indice 3). Partie 43, plus récente : erreurs des deux camps.
+		repository.save(game(42), analysis, review, 1_000L)
+		val vReview43 = review.copy(moves = review.moves.mapIndexed { vIndex, vMove -> if (vIndex == 2) vMove.copy(moveClass = MoveClass.Mistake) else vMove })
+		repository.save(game(43).copy(white = Player("Autre", null, null)), analysis, vReview43, 2_000L)
+		assertEquals(listOf(MistakeRef(43, 3, false), MistakeRef(42, 3, false)), repository.mistakeRefs("noir"), "coups des noirs (pseudo), partie récente d'abord")
+		assertEquals(listOf(MistakeRef(42, 3, false)), repository.mistakeRefs("noir", inGameId = 42))
+		assertEquals(listOf(MistakeRef(43, 2, true)), repository.mistakeRefs("", inGameId = 43, inWhite = true), "camp donné pour une partie")
+		assertEquals(emptyList(), repository.mistakeRefs("inconnu"), "les parties où le joueur ne joue pas sont ignorées")
+		repository.markSolved(43, 3, 3_000L)
+		assertEquals(listOf(MistakeRef(42, 3, false)), repository.mistakeRefs("Noir"), "une erreur retrouvée sort de la liste")
+		assertEquals(setOf(3), repository.observeSolved(43).first())
 	}
 }

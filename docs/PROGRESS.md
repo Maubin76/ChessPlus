@@ -10,8 +10,8 @@
 | 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, validée le 2026-12-10 (S24 : profondeur 20 en 1,7 s) |
 | 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, validée le 2026-12-10 |
 | 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, validée le 2026-12-10 |
-| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, à valider |
-| 5 | Mode de jeu « Mes erreurs » | à faire |
+| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
+| 5 | Mode de jeu « Mes erreurs » | faite, à valider |
 | 6 | Vérification complète, test sur le téléphone avec accord | à faire |
 | 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | à faire |
 
@@ -49,6 +49,14 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Réglages : section « Analyse » (pseudo Chess.com, vitesse).
 - Tests : formats (évaluations, pendules, dates, cadences, ancienneté, issue d'une partie) repris des tests de notation d'AnalyzePlus, navigation ; test de fumée : onglet Analyse. Tests d'AnalyzePlus : 55 des 58 repris ; « frenchNotation » abandonné (notation anglaise), la traduction des fins de partie n'était affichée nulle part ; restent la session et les coups de « Réessayer » pour l'étape 5.
 - Captures : onglet Analyse (clair, sombre, sans pseudo, chargement, grande police), analyse (imprécision en clair et en sombre, mat avec l'échiquier retourné, analyse en cours, grande police), réglages entiers.
+
+Étape 5 (2026-12-10) :
+- `:core` : `Puzzle.alternatives` (coups acceptés pour le dernier coup du joueur), `PuzzleSession.isAccepted` et `acceptJudgedMove` (coup validé par un juge externe) ; reprise d'un coup accepté.
+- `:data` : `AnalysisRepository.mistakeRefs` (erreurs pas encore retrouvées, camp du pseudo, parties récentes d'abord, limitation à une partie) et `observeSolved`.
+- `:app` : `GameMode.MyErrors(gameId, white)`, `MistakeStore` (source et juge) et son implémentation `AnalysisMistakeStore` (puzzles construits avec `Retry.items`, juge Stockfish lancé à la demande et arrêté avec l'écran) ; `GameController` : erreurs proposées une fois par session, examen des coups inattendus (`GameHeader.Checking`), rien enregistré dans la progression ; en-tête « Coup 14 » / « Tu as joué » ; ligne de l'accueil ; « Réessayer tes erreurs » dans l'écran d'analyse ; codage de la destination.
+- Tests : `PuzzleSessionTest` (coups acceptés, coup jugé), `AnalysisRepositoryTest.mistakeRefs`, `GameControllerTest.myErrors` (en-tête, meilleur coup, deuxième ligne sans juge, coup jugé bon puis mauvais, fin de liste, rien dans la progression), navigation. Les derniers tests d'AnalyzePlus (« moves » et « session » de « Réessayer ») sont couverts par ces tests et par ceux des règles de `:core` : **58 sur 58 repris** (dont « frenchNotation » abandonné par décision).
+- Captures : écran de jeu « Mes erreurs » (clair, sombre, examen par le moteur, fin de session, grande police), « Réessayer tes erreurs » dans l'analyse, accueil.
+- Option laissée pour plus tard (plan) : verser aussi dans la Révision les erreurs ratées.
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

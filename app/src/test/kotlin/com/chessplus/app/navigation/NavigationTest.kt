@@ -42,6 +42,8 @@ class NavigationTest {
 			Destination.Analysis(189134040280, GameKind.Live),
 			Destination.Analysis(42, GameKind.Daily),
 			Destination.Analysis(7, null),
+			Destination.Game(GameMode.MyErrors()),
+			Destination.Game(GameMode.MyErrors(189134040280, false)),
 		)
 		for (vDestination in vDestinations) {
 			assertEquals(vDestination, DestinationCodec.decode(DestinationCodec.encode(vDestination)))

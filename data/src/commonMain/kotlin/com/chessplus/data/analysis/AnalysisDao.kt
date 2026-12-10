@@ -43,6 +43,25 @@ interface AnalysisDao {
 	fun observeGames(): Flow<List<AnalyzedGameEntity>>
 
 	/**
+	 * Retourne les parties analysées, les plus récentes d'abord.
+	 */
+	@Query("SELECT * FROM analyzed_game ORDER BY analyzedAt DESC, id DESC")
+	suspend fun getGames(): List<AnalyzedGameEntity>
+
+	/**
+	 * Retourne les positions atteintes par un coup des classifications données (gaffes, erreurs,
+	 * occasions manquées), dans l'ordre des parties et des coups.
+	 */
+	@Query("SELECT * FROM analyzed_position WHERE moveClass IN (:inClasses) ORDER BY gameId, ply")
+	suspend fun getPositionsOfClasses(inClasses: List<String>): List<AnalyzedPositionEntity>
+
+	/**
+	 * Retourne toutes les erreurs retrouvées.
+	 */
+	@Query("SELECT * FROM retry_solved")
+	suspend fun getSolved(): List<RetrySolvedEntity>
+
+	/**
 	 * Retourne les parties au-delà des [inKeep] plus récentes.
 	 */
 	@Query("SELECT id FROM analyzed_game ORDER BY analyzedAt DESC, id DESC LIMIT -1 OFFSET :inKeep")

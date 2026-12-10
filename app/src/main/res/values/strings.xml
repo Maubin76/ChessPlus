@@ -35,6 +35,8 @@
 	<string name="mode_arcade_detail">Puzzles adaptés à ton classement</string>
 	<string name="mode_review">Révision</string>
 	<string name="mode_review_detail">Tes puzzles ratés, à intervalles croissants</string>
+	<string name="mode_mistakes">Mes erreurs</string>
+	<string name="mode_mistakes_detail">Les positions où tu t’es trompé dans tes parties</string>
 	<string name="mode_rush">Rush</string>
 	<string name="mode_rush_detail">3 minutes, un maximum de puzzles</string>
 	<string name="mode_survival">Survie</string>
@@ -49,6 +51,7 @@
 	<string name="game_title_targeted">Entraînement</string>
 	<string name="game_title_replay">Rejouer</string>
 	<string name="game_title_daily">Puzzle du jour</string>
+	<string name="game_title_mistakes">Mes erreurs</string>
 	<string name="game_title_review">Révision</string>
 	<string name="review_done">Rien à réviser.</string>
 	<string name="review_done_detail">Reviens plus tard.</string>

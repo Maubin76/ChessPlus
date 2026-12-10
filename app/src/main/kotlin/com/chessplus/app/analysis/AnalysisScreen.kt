@@ -2,6 +2,7 @@ package com.chessplus.app.analysis
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +27,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -31,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.game.Player
+import com.chessplus.analysis.retry.Retry
 import com.chessplus.analysis.review.MoveClass
 import com.chessplus.analysis.review.MoveComments
 import com.chessplus.analysis.review.WinChances
@@ -39,6 +47,8 @@ import com.chessplus.app.ui.board.ChessBoard
 import com.chessplus.app.ui.board.EvalBar
 import com.chessplus.app.ui.components.Chip
 import com.chessplus.app.ui.components.IconButtonOutlined
+import com.chessplus.app.ui.components.ListGroup
+import com.chessplus.app.ui.components.ListRow
 import com.chessplus.app.ui.components.Overline
 import com.chessplus.app.ui.components.PlainIconButton
 import com.chessplus.app.ui.components.PrimaryButton
@@ -74,6 +84,7 @@ private val kTopClasses = setOf(MoveClass.Brilliant, MoveClass.Great, MoveClass.
  * @property onSelectPly affichage d'une position (nombre de demi-coups joués).
  * @property onAnalyze analyse (ou nouvelle analyse) de la partie.
  * @property onReload nouveau téléchargement de la partie.
+ * @property onRetry lancement du mode « Mes erreurs » sur les erreurs de la partie, avec le camp du joueur.
  */
 data class AnalysisActions(
 	val onBack: () -> Unit,
@@ -81,18 +92,19 @@ data class AnalysisActions(
 	val onSelectPly: (Int) -> Unit,
 	val onAnalyze: () -> Unit,
 	val onReload: () -> Unit,
+	val onRetry: (Boolean) -> Unit = {},
 )
 
 /**
  * Écran d'analyse : branche le ViewModel sur le contenu.
  */
 @Composable
-fun AnalysisScreen(inViewModel: AnalysisViewModel, inCoordinates: Boolean, inOnBack: () -> Unit) {
+fun AnalysisScreen(inViewModel: AnalysisViewModel, inCoordinates: Boolean, inOnBack: () -> Unit, inOnRetry: (Boolean) -> Unit = {}) {
 	val vState by inViewModel.state.collectAsStateWithLifecycle()
 	AnalysisContent(
 		vState,
 		inCoordinates,
-		AnalysisActions(inOnBack, inViewModel::flip, inViewModel::selectPly, inViewModel::analyze, inViewModel::load),
+		AnalysisActions(inOnBack, inViewModel::flip, inViewModel::selectPly, inViewModel::analyze, inViewModel::load, inOnRetry),
 	)
 }
 
@@ -256,6 +268,9 @@ private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: Analys
 			if (vRow >= 0) vListState.animateScrollToItem(vHeaderCount + vRow)
 		}
 	}
+	// Erreurs du joueur à rejouer (camp de son pseudo, sinon celui vu en bas), et celles déjà retrouvées.
+	val vUserWhite = Retry.userWhite(inGame, inState.username, inState.flipped)
+	val vRetryItems = remember(vReview, vUserWhite) { vReview?.let { Retry.items(inGame, inState.analysis, it, vUserWhite) }.orEmpty().filter { it.moveIndex >= 1 } }
 	LazyColumn(
 		inModifier.fillMaxWidth(),
 		state = vListState,
@@ -263,6 +278,9 @@ private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: Analys
 		verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2),
 	) {
 		vComment?.let { vText -> item(key = "comment") { CommentCard(vText) } }
+		if (vRetryItems.isNotEmpty()) {
+			item(key = "retry") { RetryEntry(vRetryItems.size, vRetryItems.count { it.moveIndex in inState.solved }) { inActions.onRetry(vUserWhite) } }
+		}
 		if (vReview != null) {
 			item(key = "review") {
 				Column(Modifier.padding(top = ChessPlusTheme.spacing.space2)) {
@@ -354,4 +372,32 @@ private fun BottomBar(inGame: Game, inState: AnalysisUiState, inActions: Analysi
 			IconButtonOutlined(R.drawable.ic_ln_last, stringResource(R.string.analysis_last), { inActions.onSelectPly(vCount) }, inEnabled = vPly < vCount)
 		}
 	}
+}
+
+/**
+ * Accès au mode « Mes erreurs » limité à la partie : tuile d'icône, nombre de positions et de
+ * positions déjà retrouvées, chevron.
+ */
+@Composable
+private fun RetryEntry(inCount: Int, inSolved: Int, inOnClick: () -> Unit) {
+	val vColors = ChessPlusTheme.colors
+	ListGroup(
+		inRows = listOf {
+			ListRow(inOnClick = inOnClick, inMinHeight = 56.dp) {
+				Box(Modifier.size(40.dp).clip(RoundedCornerShape(ChessPlusTheme.radius.radiusSm)).background(vColors.accentSoft), contentAlignment = Alignment.Center) {
+					Icon(painterResource(R.drawable.ic_ln_analysis), contentDescription = null, tint = vColors.accent, modifier = Modifier.size(20.dp))
+				}
+				Column(Modifier.weight(1f)) {
+					Text(stringResource(R.string.analysis_retry_title), style = ChessPlusTheme.typography.headingSmall, color = vColors.ink)
+					Text(
+						pluralStringResource(R.plurals.analysis_retry_count, inCount, inCount) +
+							if (inSolved > 0) " · " + pluralStringResource(R.plurals.analysis_retry_solved, inSolved, inSolved) else "",
+						style = ChessPlusTheme.typography.small,
+						color = vColors.inkMuted,
+					)
+				}
+				Icon(painterResource(R.drawable.ic_ln_chevron), contentDescription = null, tint = vColors.inkMuted, modifier = Modifier.size(20.dp))
+			}
+		},
+	)
 }

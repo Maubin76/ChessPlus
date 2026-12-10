@@ -144,6 +144,7 @@ fun ChessPlusApp(
 						inOnArcade = { vNavigation.navigate(Destination.Game(GameMode.Continuous)) },
 						inOnTraining = { vNavigation.navigate(Destination.Targeted) },
 						inOnReview = { vNavigation.navigate(Destination.Game(GameMode.Review)) },
+						inOnMistakes = { vNavigation.navigate(Destination.Game(GameMode.MyErrors())) },
 						inOnChallenge = { vNavigation.navigate(Destination.Game(GameMode.Challenge(it))) },
 						inOnTab = vNavigation::selectTab,
 					)
@@ -186,6 +187,7 @@ fun ChessPlusApp(
 						inViewModel = viewModel(factory = AnalysisViewModel.factory(inContainer, vDestination.gameId, vDestination.kind)),
 						inCoordinates = vSettings.coordinates,
 						inOnBack = vBack,
+						inOnRetry = { inWhite -> vNavigation.navigate(Destination.Game(GameMode.MyErrors(vDestination.gameId, inWhite))) },
 					)
 					Destination.Targeted -> TargetedScreen(
 						inViewModel = viewModel(factory = TargetedViewModel.factory(inContainer)),
@@ -201,6 +203,7 @@ fun ChessPlusApp(
 								is GameMode.Targeted -> R.string.game_title_targeted
 								is GameMode.Replay -> R.string.game_title_replay
 								is GameMode.Daily -> R.string.game_title_daily
+								is GameMode.MyErrors -> R.string.game_title_mistakes
 								is GameMode.Challenge -> when (vDestination.mode.kind) {
 									ChallengeKind.Survival -> R.string.game_title_survival
 									ChallengeKind.Rush -> R.string.game_title_rush

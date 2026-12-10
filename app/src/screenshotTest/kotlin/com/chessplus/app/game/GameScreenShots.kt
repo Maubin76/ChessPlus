@@ -1,6 +1,7 @@
 package com.chessplus.app.game
 
 import androidx.compose.runtime.Composable
+import android.content.res.Configuration
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.chessplus.app.DesignPreviews
@@ -309,3 +310,65 @@ fun RealGameBlackShot() = Shot(
 @Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
 @Composable
 fun RealGameLargeFontShot() = Shot(kMockupState)
+
+/** Mes erreurs : position avant l'erreur 2… f6 de la partie (les noirs ont joué f6 après 2. Nf3). */
+private val kMistakeState = GameUiState(
+	header = GameHeader.ToMove(Color.Black, afterCorrect = false),
+	pieces = piecesOf("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"),
+	orientation = Color.Black,
+	sideToMove = Color.Black,
+	lastMove = Move.fromUci("g1f3"),
+	interactive = true,
+	rating = 1642,
+	hintEnabled = true,
+	solutionEnabled = true,
+	skipEnabled = true,
+	puzzleId = "mistake:1858:3",
+	notation = listOf(
+		NotationToken("2.", NotationKind.Past),
+		NotationToken("Nf3", NotationKind.Past),
+		NotationToken("2…", NotationKind.Current),
+		NotationToken("?", NotationKind.Pending),
+	),
+	remainingMoves = 1,
+	clockStart = kClock - 9_000,
+	tally = SessionTally(2, 1, 0),
+	sessionRecap = true,
+	isMistakes = true,
+	mistake = MistakeUi(2, "f6", com.chessplus.analysis.review.MoveClass.Mistake),
+)
+
+/** Mes erreurs : une erreur de la partie à rejouer, avec le coup joué et sa pastille. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun RealGameMistakeShot() = Shot(kMistakeState, "Mes erreurs")
+
+/** Mes erreurs : coup inattendu en cours d'examen par le moteur. */
+@PreviewTest
+@Preview(name = "Clair", device = kDevice, showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_NO or Configuration.UI_MODE_TYPE_NORMAL)
+@Composable
+fun RealGameMistakeCheckingShot() = Shot(
+	kMistakeState.copy(
+		header = GameHeader.Checking,
+		pieces = piecesOf("rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"),
+		lastMove = Move.fromUci("g8f6"),
+		interactive = false,
+		hintEnabled = false,
+		solutionEnabled = false,
+	),
+	"Mes erreurs",
+)
+
+/** Mes erreurs : toutes les erreurs de la session rejouées. */
+@PreviewTest
+@Preview(name = "Sombre", device = kDevice, showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)
+@Composable
+fun RealGameMistakeDoneShot() = Shot(GameUiState(header = GameHeader.NoPuzzle, isMistakes = true, sessionRecap = true, tally = SessionTally(3, 1, 0), nextEnabled = true, skipEnabled = true), "Mes erreurs")
+
+/** Mes erreurs en grande police. */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun RealGameMistakeLargeFontShot() = Shot(kMistakeState, "Mes erreurs")
+

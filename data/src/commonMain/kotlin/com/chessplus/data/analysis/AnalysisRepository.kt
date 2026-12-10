@@ -7,6 +7,7 @@ import com.chessplus.analysis.game.GameReplay
 import com.chessplus.analysis.game.Player
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.MoveClass
+import com.chessplus.analysis.retry.Retry
 import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.data.user.UserDatabase
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +60,16 @@ data class AnalyzedGameSummary(
 	val whiteAccuracy: Double?,
 	val blackAccuracy: Double?,
 )
+
+/**
+ * Erreur du joueur à rejouer dans le mode « Mes erreurs ».
+ *
+ * @property gameId identifiant de la partie.
+ * @property moveIndex indice du coup fautif dans la partie (au moins 1 : le coup précédent de
+ *   l'adversaire ouvre le puzzle).
+ * @property white vrai si le joueur a les blancs.
+ */
+data class MistakeRef(val gameId: Long, val moveIndex: Int, val white: Boolean)
 
 /**
  * Enregistrement et lecture des parties analysées (remplace le fichier JSON d'AnalyzePlus) : au plus
@@ -186,6 +197,40 @@ class AnalysisRepository(private val database: UserDatabase) {
 	}
 
 	/**
+	 * Retourne les erreurs pas encore retrouvées du joueur (gaffes, erreurs et occasions manquées), des
+	 * parties les plus récentes aux plus anciennes et, dans une partie, dans l'ordre des coups.
+	 *
+	 * @param inUsername pseudo Chess.com du joueur : son camp dans chaque partie (les parties où il ne
+	 *   joue pas sont ignorées).
+	 * @param inGameId partie à laquelle se limiter, ou null pour toutes.
+	 * @param inWhite camp du joueur dans la partie [inGameId], s'il est connu autrement que par le pseudo.
+	 */
+	suspend fun mistakeRefs(inUsername: String, inGameId: Long? = null, inWhite: Boolean? = null): List<MistakeRef> {
+		val vName = inUsername.trim()
+		val vSolved = dao.getSolved().map { it.gameId to it.moveIndex }.toSet()
+		val vPositions = dao.getPositionsOfClasses(kRetryClasses.map { it.name }).groupBy { it.gameId }
+		return dao.getGames().filter { inGameId == null || it.id == inGameId }.flatMap { vGame ->
+			val vWhite = when {
+				inGameId != null && inWhite != null -> inWhite
+				vName.isNotEmpty() && vGame.whiteName.equals(vName, ignoreCase = true) -> true
+				vName.isNotEmpty() && vGame.blackName.equals(vName, ignoreCase = true) -> false
+				else -> return@flatMap emptyList()
+			}
+			val vWhiteStarts = vGame.initialFen.split(' ').getOrNull(1) != "b"
+			vPositions[vGame.id].orEmpty().mapNotNull { vPosition ->
+				val vIndex = vPosition.ply - 1
+				val vMoverWhite = (vIndex % 2 == 0) == vWhiteStarts
+				MistakeRef(vGame.id, vIndex, vWhite).takeIf { vIndex >= 1 && vMoverWhite == vWhite && (vGame.id to vIndex) !in vSolved }
+			}
+		}
+	}
+
+	/**
+	 * Observe les erreurs retrouvées d'une partie (indices des coups fautifs).
+	 */
+	fun observeSolved(inGameId: Long): Flow<Set<Int>> = dao.observeSolved().map { vSolved -> vSolved.filter { it.gameId == inGameId }.map { it.moveIndex }.toSet() }
+
+	/**
 	 * Note qu'une erreur a été retrouvée dans le mode « Mes erreurs ».
 	 *
 	 * @param inGameId identifiant de la partie.
@@ -202,5 +247,8 @@ class AnalysisRepository(private val database: UserDatabase) {
 
 		/** Nombre maximal de coups gardés par ligne du moteur (assez pour les variantes affichées). */
 		const val kMaxPvLength = 8
+
+		/** Classifications rejouées dans le mode « Mes erreurs ». */
+		val kRetryClasses: Set<MoveClass> = Retry.kRetryClasses
 	}
 }

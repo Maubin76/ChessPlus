@@ -154,3 +154,26 @@ fun AnalysisRunningShot() = ChessPlusTheme(inDarkTheme = false) {
 fun AnalysisLargeFontShot() = ChessPlusTheme(inDarkTheme = true) {
 	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions)
 }
+
+/** Analyse vue du côté du joueur des noirs : accès à « Réessayer tes erreurs », une erreur déjà retrouvée. */
+@PreviewTest
+@Preview(name = "Clair", device = kDevice, showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_NO or Configuration.UI_MODE_TYPE_NORMAL)
+@Composable
+fun AnalysisRetryShot() = ChessPlusTheme(inDarkTheme = false) {
+	// Deux erreurs des noirs : 9… b5 (gaffe) et 11… Nbd7 (erreur), la première déjà retrouvée.
+	val vReview = kOperaReview.copy(
+		moves = kOperaReview.moves.map {
+			when (it.moveIndex) {
+				17 -> it.copy(moveClass = com.chessplus.analysis.review.MoveClass.Blunder)
+				21 -> it.copy(moveClass = com.chessplus.analysis.review.MoveClass.Mistake)
+				else -> it
+			}
+		},
+	)
+	AnalysisContent(
+		AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = vReview, selectedPly = 0, flipped = true, username = "Duke Karl", solved = setOf(17)),
+		true,
+		kAnalysisActions,
+	)
+}
+

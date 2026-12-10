@@ -81,6 +81,24 @@
 	<string name="analysis_line_best">Meilleure suite</string>
 	<string name="analysis_line_expected">Suite prévue</string>
 
+	<!-- Mes erreurs -->
+	<string name="analysis_retry_title">Réessayer tes erreurs</string>
+	<plurals name="analysis_retry_count">
+		<item quantity="one">%d position</item>
+		<item quantity="other">%d positions</item>
+	</plurals>
+	<plurals name="analysis_retry_solved">
+		<item quantity="one">%d retrouvée</item>
+		<item quantity="other">%d retrouvées</item>
+	</plurals>
+	<string name="mistake_move">Coup %1$d</string>
+	<string name="mistake_played">Tu as joué</string>
+	<string name="mistake_checking">Le moteur examine ton coup…</string>
+	<string name="mistake_none">Aucune erreur à rejouer.</string>
+	<string name="mistake_none_detail">Analyse tes parties dans l’onglet Analyse.</string>
+	<string name="mistake_done">Tu as rejoué toutes tes erreurs.</string>
+	<string name="mistake_done_detail">Celles que tu as ratées reviendront.</string>
+
 	<!-- Classifications des coups -->
 	<string name="class_brilliant">Brillant</string>
 	<string name="class_great">Très bon</string>

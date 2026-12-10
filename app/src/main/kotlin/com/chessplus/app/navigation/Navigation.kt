@@ -86,6 +86,7 @@ object DestinationCodec {
 			GameMode.Review -> "game${kSeparator}review"
 			is GameMode.Replay -> "game${kSeparator}replay$kSeparator${vMode.puzzleId}"
 			is GameMode.Challenge -> "game${kSeparator}challenge$kSeparator${vMode.kind.key}"
+			is GameMode.MyErrors -> listOf("game", "mistakes", vMode.gameId?.toString().orEmpty(), vMode.white?.toString().orEmpty()).joinToString(kSeparator)
 			is GameMode.Daily -> "game${kSeparator}daily$kSeparator${vMode.day}$kSeparator${vMode.puzzleId}"
 			is GameMode.Targeted -> listOf(
 				"game", "targeted", vMode.criteria.themes.low, vMode.criteria.themes.high, vMode.criteria.difficulty.name,
@@ -115,6 +116,7 @@ object DestinationCodec {
 				"replay" -> Destination.Game(GameMode.Replay(vParts[2]))
 				"daily" -> Destination.Game(GameMode.Daily(vParts[2], vParts[3]))
 				"challenge" -> ChallengeKind.entries.firstOrNull { it.key == vParts[2] }?.let { Destination.Game(GameMode.Challenge(it)) }
+				"mistakes" -> Destination.Game(GameMode.MyErrors(vParts.getOrNull(2)?.toLongOrNull(), vParts.getOrNull(3)?.toBooleanStrictOrNull()))
 				"targeted" -> Destination.Game(
 					GameMode.Targeted(
 						TrainingCriteria(ThemeSet(vParts[2].toLong(), vParts[3].toLong()), Difficulty.valueOf(vParts[4]), vParts[5].toInt()..vParts[6].toInt())

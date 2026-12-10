@@ -12,6 +12,8 @@ import com.chessplus.core.model.ThemeSet
  * @property moves coups du problème : le premier est celui de l'adversaire, la suite est la solution.
  * @property rating difficulté (Glicko-2 Lichess).
  * @property themes thèmes du problème.
+ * @property alternatives autres coups acceptés pour le dernier coup du joueur (mode « Mes erreurs » :
+ *   deuxième ligne du moteur presque aussi bonne que la meilleure) ; vide pour les problèmes de Lichess.
  */
 data class Puzzle(
 	val id: String,
@@ -19,6 +21,7 @@ data class Puzzle(
 	val moves: List<Move>,
 	val rating: Int,
 	val themes: ThemeSet,
+	val alternatives: Set<Move> = emptySet(),
 ) {
 	init {
 		require(id.isNotEmpty()) { "Identifiant de problème vide" }

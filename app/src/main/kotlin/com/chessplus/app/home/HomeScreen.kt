@@ -113,6 +113,7 @@ data class DailyInfo(val day: String, val puzzleId: String, val pieces: Map<Squa
  * @property solvedDays jours dont le puzzle du jour a été réussi.
  * @property goal avancement de l'objectif quotidien, ou null pendant le chargement.
  * @property dueReviews puzzles à réviser maintenant.
+ * @property mistakes erreurs des parties analysées pas encore retrouvées (mode « Mes erreurs »).
  */
 data class HomeUiState(
 	val rating: Int = 0,
@@ -124,6 +125,7 @@ data class HomeUiState(
 	val solvedDays: Set<String> = emptySet(),
 	val goal: GoalProgress? = null,
 	val dueReviews: Int = 0,
+	val mistakes: Int = 0,
 ) {
 	/** Vrai si le puzzle du jour affiché a déjà été réussi. */
 	val dailySolved: Boolean
@@ -180,7 +182,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 		val vGoal = container.goalProgress()
 		val vDue = container.dueReviewCount()
 		val vStreak = container.dayStreak()
-		mutableState.update { it.copy(goal = vGoal, dueReviews = vDue, dayStreak = vStreak) }
+		val vMistakes = container.mistakeCount()
+		mutableState.update { it.copy(goal = vGoal, dueReviews = vDue, dayStreak = vStreak, mistakes = vMistakes) }
 	}
 
 	/**
@@ -225,10 +228,11 @@ fun HomeScreen(
 	inOnChallenge: (ChallengeKind) -> Unit,
 	inOnTab: (NavTab) -> Unit,
 	inOnReview: () -> Unit,
+	inOnMistakes: () -> Unit = {},
 ) {
 	val vState by inViewModel.state.collectAsStateWithLifecycle()
 	LaunchedEffect(Unit) { inViewModel.refresh() }
-	HomeContent(vState, System.currentTimeMillis(), inOnDaily, inOnArcade, inOnTraining, inOnChallenge, inOnTab, inOnReview)
+	HomeContent(vState, System.currentTimeMillis(), inOnDaily, inOnArcade, inOnTraining, inOnChallenge, inOnTab, inOnReview, inOnMistakes)
 }
 
 /**
@@ -244,6 +248,7 @@ fun HomeContent(
 	inOnChallenge: (ChallengeKind) -> Unit,
 	inOnTab: (NavTab) -> Unit,
 	inOnReview: () -> Unit = {},
+	inOnMistakes: () -> Unit = {},
 ) {
 	val vColors = ChessPlusTheme.colors
 	val vSpacing = ChessPlusTheme.spacing
@@ -276,6 +281,7 @@ fun HomeContent(
 					inRows = listOf(
 						{ ModeRow(R.drawable.ic_ln_target, stringResource(R.string.mode_arcade), stringResource(R.string.mode_arcade_detail), formatRating(inState.rating), inOnArcade) },
 						{ ModeRow(R.drawable.ic_ln_replay, stringResource(R.string.mode_review), stringResource(R.string.mode_review_detail), formatRating(inState.dueReviews), inOnReview) },
+						{ ModeRow(R.drawable.ic_ln_analysis, stringResource(R.string.mode_mistakes), stringResource(R.string.mode_mistakes_detail), formatRating(inState.mistakes), inOnMistakes) },
 						{ ModeRow(R.drawable.ic_ln_clock, stringResource(R.string.mode_rush), stringResource(R.string.mode_rush_detail), inState.rushBest?.let { formatRating(it) } ?: "–") { inOnChallenge(ChallengeKind.Rush) } },
 						{ ModeRow(R.drawable.ic_ln_heart, stringResource(R.string.mode_survival), stringResource(R.string.mode_survival_detail), inState.survivalBest?.let { formatRating(it) } ?: "–") { inOnChallenge(ChallengeKind.Survival) } },
 						{ ModeRow(R.drawable.ic_ln_grid, stringResource(R.string.mode_training), stringResource(R.string.mode_training_detail), "${Theme.entries.size}", inOnTraining) },

@@ -292,6 +292,11 @@ class AppContainer(private val context: Context) {
 	 */
 	fun engineAvailable(): Boolean = Stockfish.isAvailable(context)
 
+	/**
+	 * Retourne le nombre d'erreurs pas encore retrouvées du joueur (mode « Mes erreurs »).
+	 */
+	suspend fun mistakeCount(): Int = analysisRepository().mistakeRefs(settingsStore.settings.value.chessComUsername).size
+
 	/** Parties téléchargées en attente d'ouverture dans l'écran d'analyse, par identifiant. */
 	private val pendingGames = mutableMapOf<Long, Game>()
 

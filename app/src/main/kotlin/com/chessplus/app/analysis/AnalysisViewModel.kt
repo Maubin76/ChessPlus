@@ -47,6 +47,8 @@ enum class EngineError {
  * @property review bilan de la partie une fois l'analyse terminée, ou null.
  * @property selectedPly position affichée : nombre de demi-coups joués (0 : position de départ).
  * @property flipped vrai si l'échiquier est vu du côté des noirs.
+ * @property username pseudo Chess.com des réglages (camp du joueur pour « Réessayer tes erreurs »).
+ * @property solved coups fautifs de la partie déjà retrouvés dans le mode « Mes erreurs ».
  */
 data class AnalysisUiState(
 	val game: Game? = null,
@@ -57,6 +59,8 @@ data class AnalysisUiState(
 	val review: GameReview? = null,
 	val selectedPly: Int = 0,
 	val flipped: Boolean = false,
+	val username: String = "",
+	val solved: Set<Int> = emptySet(),
 ) {
 	/** Nombre de positions à analyser (départ + une par coup), 0 sans partie. */
 	val positionCount: Int
@@ -92,6 +96,12 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 
 	init {
 		load()
+		viewModelScope.launch {
+			container.analysisRepository().observeSolved(gameId).collect { vSolved -> mutableState.update { it.copy(solved = vSolved) } }
+		}
+		viewModelScope.launch {
+			container.settingsStore.settings.collect { vSettings -> mutableState.update { it.copy(username = vSettings.chessComUsername) } }
+		}
 	}
 
 	/**

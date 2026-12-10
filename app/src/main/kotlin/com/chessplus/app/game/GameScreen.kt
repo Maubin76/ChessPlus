@@ -79,6 +79,7 @@ import com.chessplus.core.puzzle.PuzzleResult
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.chessplus.app.analysis.MoveClassBadge
 
 /** Intervalle de rafraîchissement des chronomètres. */
 private const val kTimerTickMs = 250L
@@ -438,7 +439,10 @@ private fun PuzzleHeader(inState: GameUiState) {
 		Column(Modifier.weight(1f)) {
 			// Le thème n'est montré qu'en Entraînement, où il a été choisi : ailleurs, ce serait un indice.
 			val vTheme = if (inState.showThemeTag) mainTheme(inState.puzzleThemes) else null
-			if (vTheme != null) {
+			val vMistake = inState.mistake
+			if (vMistake != null) {
+				Text(stringResource(R.string.mistake_move, vMistake.moveNumber).uppercase(Locale.FRANCE), style = ChessPlusTheme.typography.overline, color = vColors.inkMuted, maxLines = 1)
+			} else if (vTheme != null) {
 				Tag(stringResource(themeLabel(vTheme)))
 			} else {
 				Text(
@@ -458,6 +462,17 @@ private fun PuzzleHeader(inState: GameUiState) {
 					color = vColors.ink,
 					maxLines = 1,
 				)
+			}
+		}
+		// Mes erreurs : le coup joué dans la partie, avec sa pastille, à la place du classement.
+		inState.mistake?.let { inMistake ->
+			Spacer(Modifier.width(vSpacing.space3))
+			Column(horizontalAlignment = Alignment.End) {
+				Text(stringResource(R.string.mistake_played).uppercase(Locale.FRANCE), style = ChessPlusTheme.typography.overline, color = vColors.inkMuted, maxLines = 1)
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(vSpacing.space2)) {
+					MoveClassBadge(inMistake.playedClass, 18.dp)
+					Text(inMistake.playedSan, style = ChessPlusTheme.typography.heading.copy(fontFamily = kMonoFamily), color = vColors.ink, maxLines = 1)
+				}
 			}
 		}
 		// Classement du puzzle, bien en vue dans tous les modes.
@@ -606,7 +621,14 @@ private fun feedbackOf(inState: GameUiState): Feedback {
 			val vSuccess = vSummary?.result?.let { it == PuzzleResult.Success } ?: vHeader.success
 			Feedback(stringResource(if (vSuccess) R.string.game_solved else R.string.game_failed), vDetail, if (vSuccess) Tone.Success else Tone.Danger)
 		}
-		GameHeader.NoPuzzle -> if (inState.isReview) {
+		GameHeader.Checking -> Feedback(null, stringResource(R.string.mistake_checking), Tone.Neutral)
+		GameHeader.NoPuzzle -> if (inState.isMistakes) {
+			if (inState.tally.played > 0) {
+				Feedback(stringResource(R.string.mistake_done), stringResource(R.string.mistake_done_detail), Tone.Success)
+			} else {
+				Feedback(stringResource(R.string.mistake_none), stringResource(R.string.mistake_none_detail), Tone.Neutral)
+			}
+		} else if (inState.isReview) {
 			Feedback(stringResource(R.string.review_done), stringResource(R.string.review_done_detail), Tone.Success)
 		} else {
 			Feedback(stringResource(R.string.game_no_puzzle), stringResource(R.string.game_no_puzzle_detail), Tone.Neutral)
