@@ -2,6 +2,21 @@
 
 ## Phase en cours
 
+**Fusion d'AnalyzePlus (v3)**, commencée le 2026-12-10 sur la branche `fusion-analyse` : ChessPlus reçoit l'analyse des parties Chess.com avec Stockfish. Plan et décisions de Mathieu : [PLAN-FUSION.md](PLAN-FUSION.md) (copie du plan d'AnalyzePlus, commit `ca598cf`). Chaque étape se termine par une validation de Mathieu ; rien n'est fusionné dans `main` sans son accord (toute mise à jour de `main` publie une release).
+
+| Étape | Contenu | État |
+| --- | --- | --- |
+| 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, à valider |
+| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | à faire |
+| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | à faire |
+| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | à faire |
+| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | à faire |
+| 5 | Mode de jeu « Mes erreurs » | à faire |
+| 6 | Vérification complète, test sur le téléphone avec accord | à faire |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | à faire |
+
+Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-analyse` dans `main`, pas avant.
+
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 
 ## Fait

@@ -10,12 +10,15 @@ L'interface n'est **pas encore définie** : une phase dédiée sert à s'accorde
 
 ## Contexte et objectif
 
-L'application s'appelle ChessPlus. Elle sert à s'entraîner à la résolution de problèmes d'échecs (tactiques) sur Android, principalement dans les transports en commun. Elle doit fonctionner **entièrement hors connexion**.
+L'application s'appelle ChessPlus. Elle sert à s'entraîner à la résolution de problèmes d'échecs (tactiques) sur Android, principalement dans les transports en commun. Les puzzles fonctionnent **entièrement hors connexion**.
+
+Depuis la v3 (fusion d'AnalyzePlus, plan dans [PLAN-FUSION.md](PLAN-FUSION.md)), ChessPlus analyse aussi les parties Chess.com du joueur avec le moteur Stockfish, sur le téléphone. Seule la récupération des parties sur Chess.com passe par le réseau : l'analyse d'une partie déjà chargée, comme les puzzles, reste hors connexion.
 
 - **Source des problèmes :** la base publique de Lichess ([database.lichess.org](https://database.lichess.org/#puzzles)), sous licence CC0, environ 6 millions de lignes en CSV compressé `.zst`.
 - **Usage cible :** des sessions courtes, à une main, avec des interruptions fréquentes (arrêt, correspondance, perte de réseau). L'état d'une session en cours ne doit jamais être perdu.
 - **Plateformes :** Android d'abord. Une application desktop est envisagée plus tard : tout ce qui n'est pas propre à Android doit vivre dans des modules multiplateformes.
 - **Hors périmètre de la v1 :** compte Lichess, synchronisation en ligne, moteur d'analyse (Stockfish), parties contre l'ordinateur.
+- **Ajouts de la v3 :** moteur Stockfish 19 embarqué (binaire Android ARM64 officiel, GPLv3), récupération des parties Chess.com (API publique pour les dernières parties, adresse interne non documentée pour une partie par lien ou numéro), analyse et classification des coups, précision, mode de jeu « Mes erreurs ». Restent hors périmètre : compte Lichess ou Chess.com, synchronisation en ligne, parties contre l'ordinateur.
 
 ## Stack technique et contraintes
 
@@ -29,23 +32,25 @@ L'application s'appelle ChessPlus. Elle sert à s'entraîner à la résolution d
 | Règles des échecs | chesslib (bhlangonijr) derrière une interface, ou implémentation Kotlin pure (voir plus bas) |
 | Lecture du CSV | zstd-jni pour décompresser le `.zst` en flux, découpage CSV maison |
 | Tests | `kotlin.test` dans `commonTest`, JUnit sur la JVM |
+| Moteur d'analyse (v3) | Stockfish 19, archive officielle Android ARM64 téléchargée au build (empreinte SHA-256 vérifiée), installé comme bibliothèque native `libstockfish.so` et piloté en UCI |
 
 Contraintes :
 
 - `commonMain` ne doit dépendre d'aucune bibliothèque Java ni d'aucune API Android.
-- Aucune permission réseau n'est nécessaire en v1.
+- Aucune permission réseau n'est nécessaire en v1. Depuis la v3, la permission `INTERNET` est ajoutée pour Chess.com seulement : aucune autre requête réseau. Les requêtes n'envoient que le User-Agent de l'application, jamais d'adresse e-mail ni de donnée personnelle, et aucun pseudo de joueur ne figure dans le dépôt (public).
 - Les versions de bibliothèques sont fixées dans le version catalog ; vérifie les dernières versions stables avant de les choisir, sans prendre une version publiée il y a moins de deux semaines.
 
 ## Architecture des modules
 
-Le projet compte quatre modules en v1, plus deux prévus pour plus tard. Les dépendances vont toujours de l'application vers le cœur, jamais l'inverse.
+Le projet compte quatre modules en v1, cinq depuis la v3 (`:analysis`), plus deux prévus pour plus tard. Les dépendances vont toujours de l'application vers le cœur, jamais l'inverse.
 
 | Module | Type | Dépend de | Contenu |
 | --- | --- | --- | --- |
 | `:core` | KMP (android + jvm) | aucun module | Modèle, codec, règles des échecs, logique des sessions |
 | `:data` | KMP (android + jvm) | `:core` | Entités, DAO et `RoomDatabase` |
 | `:puzzle-builder` | JVM (plugin `application`) | `:core`, `:data` | Génération de la base à partir du CSV Lichess |
-| `:app` | Android | `:core`, `:data` | Écrans, navigation, ViewModels |
+| `:analysis` (v3) | KMP (android + jvm) | `:core` | Protocole UCI, analyse et classification des coups, précision, livre d'ouvertures, client Chess.com |
+| `:app` | Android | `:core`, `:data`, `:analysis` | Écrans, navigation, ViewModels, lancement de Stockfish |
 | `:ui` (plus tard) | KMP Compose | `:core`, `:data` | Composants partagés avec le desktop |
 | `:desktop` (plus tard) | JVM Compose | `:ui` | Application desktop |
 

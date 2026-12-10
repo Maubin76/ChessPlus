@@ -17,7 +17,7 @@ Application Android d'entraînement aux puzzles d'échecs, hors connexion, à pa
 
 ## Branches et publication
 
-- Travailler sur une branche dédiée (jamais directement sur `main`), et y pousser.
+- Travailler sur une branche dédiée (jamais directement sur `main`), et y pousser. En cours : fusion d'AnalyzePlus sur `fusion-analyse` (ou des sous-branches fusionnées dans `fusion-analyse`), selon [docs/PLAN-FUSION.md](docs/PLAN-FUSION.md), une étape à la fois avec validation de Mathieu.
 - Toute mise à jour de `main`, même forcée, publie une release par la CI : ne rien fusionner dans `main` ni publier sans l'accord explicite de Mathieu.
 - Version dans `gradle.properties` (`chessplus.version`, `chessplus.versionCode`) : publiée telle quelle si son tag n'existe pas, sinon augmentée par la CI (2.0.0 → 2.1.0).
 
