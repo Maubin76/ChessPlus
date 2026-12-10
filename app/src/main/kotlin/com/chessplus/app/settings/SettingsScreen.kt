@@ -87,6 +87,9 @@ import com.chessplus.app.ui.theme.BoardTheme
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.app.ui.theme.kLocalDarkTheme
 import kotlin.math.roundToInt
+import com.chessplus.analysis.review.AnalysisSpeed
+import com.chessplus.app.ui.components.InputField
+import androidx.compose.ui.text.input.ImeAction
 
 /** Écart entre les sections de la page (maquette : 20 dp). */
 private const val kSectionGap = 20
@@ -132,6 +135,9 @@ private enum class SettingsDialog {
 
 	/** Base hors ligne. */
 	Base,
+
+	/** Pseudo Chess.com. */
+	ChessComUsername,
 }
 
 /**
@@ -332,6 +338,33 @@ fun SettingsContent(
 				}
 				ListGroup(inRows = vRows)
 			}
+			Section(stringResource(R.string.set_section_analysis)) {
+				ListGroup(
+					inRows = listOf {
+						LinkRow(
+							stringResource(R.string.set_chesscom),
+							inSettings.chessComUsername.ifEmpty { stringResource(R.string.set_chesscom_none) },
+							{ vDialog = SettingsDialog.ChessComUsername },
+							stringResource(R.string.set_chesscom_detail),
+						)
+					},
+				)
+				SegmentedControl(
+					listOf(stringResource(R.string.set_speed_fast), stringResource(R.string.set_speed_normal), stringResource(R.string.set_speed_deep)),
+					inSettings.analysisSpeed.ordinal,
+				) { inIndex -> inOnUpdate { it.copy(analysisSpeed = AnalysisSpeed.entries[inIndex]) } }
+				Text(
+					stringResource(
+						when (inSettings.analysisSpeed) {
+							AnalysisSpeed.Fast -> R.string.set_speed_fast_detail
+							AnalysisSpeed.Normal -> R.string.set_speed_normal_detail
+							AnalysisSpeed.Deep -> R.string.set_speed_deep_detail
+						}
+					),
+					style = ChessPlusTheme.typography.small,
+					color = vColors.inkMuted,
+				)
+			}
 			Section(stringResource(R.string.set_section_appearance)) {
 				SegmentedControl(
 					listOf(stringResource(R.string.set_theme_system), stringResource(R.string.set_theme_light), stringResource(R.string.set_theme_dark)),
@@ -375,6 +408,7 @@ fun SettingsContent(
 		SettingsDialog.Pieces -> PiecesDialog(inSettings.pieceStyle, { inStyle -> inOnUpdate { it.copy(pieceStyle = inStyle) } }) { vDialog = null }
 		SettingsDialog.Base -> InfoDialog(stringResource(R.string.set_base_dialog_title), baseDialogText(inBaseInfo), inOnDismiss = { vDialog = null })
 		SettingsDialog.Goal -> GoalDialog(inSettings.dailyGoal, { inGoal -> inOnUpdate { it.copy(dailyGoal = inGoal) } }) { vDialog = null }
+		SettingsDialog.ChessComUsername -> UsernameDialog(inSettings.chessComUsername, { inName -> inOnUpdate { it.copy(chessComUsername = inName.trim()) } }) { vDialog = null }
 		SettingsDialog.ReminderTime -> ReminderTimeDialog(inSettings.reminderMinutes, { inMinutes -> inOnUpdate { it.copy(reminderMinutes = inMinutes) } }) { vDialog = null }
 		null -> Unit
 	}
@@ -532,6 +566,31 @@ private fun ReminderTimeDialog(inMinutes: Int, inOnChoose: (Int) -> Unit, inOnDi
 					inOnChoose(vState.hour * 60 + vState.minute)
 					inOnDismiss()
 				}, Modifier.weight(1f))
+			}
+		}
+	}
+}
+
+/**
+ * Saisie du pseudo Chess.com : champ de saisie, puis « Annuler » / « Valider » (un pseudo vide l'efface).
+ */
+@Composable
+private fun UsernameDialog(inUsername: String, inOnSave: (String) -> Unit, inOnDismiss: () -> Unit) {
+	var vName by rememberSaveable { mutableStateOf(inUsername) }
+	val vSave = {
+		inOnSave(vName)
+		inOnDismiss()
+	}
+	Dialog(onDismissRequest = inOnDismiss) {
+		SurfaceCard {
+			Text(stringResource(R.string.set_chesscom), style = ChessPlusTheme.typography.heading, color = ChessPlusTheme.colors.ink)
+			Text(stringResource(R.string.set_chesscom_dialog), style = ChessPlusTheme.typography.small, color = ChessPlusTheme.colors.inkMuted)
+			Spacer(Modifier.height(ChessPlusTheme.spacing.space3))
+			InputField(vName, { vName = it }, stringResource(R.string.analysis_username_hint), inImeAction = ImeAction.Done, inOnAction = vSave)
+			Spacer(Modifier.height(ChessPlusTheme.spacing.space4))
+			Row(horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
+				SecondaryButton(stringResource(R.string.set_cancel), inOnDismiss, Modifier.weight(1f))
+				PrimaryButton(stringResource(R.string.set_validate), vSave, Modifier.weight(1f))
 			}
 		}
 	}

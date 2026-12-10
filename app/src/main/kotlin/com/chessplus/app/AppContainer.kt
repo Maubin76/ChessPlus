@@ -2,7 +2,13 @@ package com.chessplus.app
 
 import android.content.Context
 import com.chessplus.app.game.ChallengeKind
+import com.chessplus.analysis.chesscom.ChessComClient
+import com.chessplus.analysis.engine.UciEngine
+import com.chessplus.analysis.game.Game
+import com.chessplus.analysis.review.OpeningBook
+import com.chessplus.analysis.review.OpeningBookLoader
 import com.chessplus.app.analysis.EngineCheckUi
+import com.chessplus.app.analysis.Stockfish
 import com.chessplus.app.analysis.checkEngine
 import com.chessplus.app.game.ChallengeStore
 import com.chessplus.app.game.DailyDays
@@ -34,10 +40,12 @@ import com.chessplus.data.user.ActiveSessionEntity
 import com.chessplus.data.user.ChallengeRunEntity
 import com.chessplus.data.user.DailyPuzzleEntity
 import com.chessplus.data.user.UserBackup
+import com.chessplus.data.analysis.AnalysisRepository
 import com.chessplus.data.user.PlayerEntity
 import com.chessplus.data.user.ProgressRepository
 import com.chessplus.data.user.UserDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -247,6 +255,61 @@ class AppContainer(private val context: Context) {
 	 */
 	suspend fun engineCheck(): EngineCheckUi = checkEngine(context, rules)
 
+	/** Client Chess.com : seul le User-Agent de l'application est envoyé. */
+	val chessComClient: ChessComClient by lazy {
+		ChessComClient("ChessPlus/${context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"} (Android)")
+	}
+
+	/**
+	 * Retourne le dépôt des parties analysées.
+	 */
+	suspend fun analysisRepository(): AnalysisRepository = AnalysisRepository(ready().second)
+
+	/** Livre d'ouvertures, chargé à la première analyse. */
+	private var openingBook: OpeningBook? = null
+
+	/** Protège le chargement du livre d'ouvertures. */
+	private val bookMutex = Mutex()
+
+	/**
+	 * Retourne le livre d'ouvertures de Lichess (ressources `openings/`), chargé au premier appel.
+	 */
+	suspend fun openingBook(): OpeningBook = bookMutex.withLock {
+		openingBook ?: withContext(Dispatchers.IO) {
+			OpeningBookLoader.load(kOpeningFiles.map { context.assets.open("openings/$it.tsv").reader() })
+		}.also { openingBook = it }
+	}
+
+	/**
+	 * Lance Stockfish (un moteur par écran d'analyse, arrêté quand l'écran est quitté).
+	 *
+	 * @throws com.chessplus.analysis.engine.EngineException si le moteur est absent ou ne démarre pas.
+	 */
+	suspend fun startEngine(): UciEngine = Stockfish.start(context)
+
+	/**
+	 * Indique si le moteur est installé sur cet appareil (absent hors ARM 64 bits).
+	 */
+	fun engineAvailable(): Boolean = Stockfish.isAvailable(context)
+
+	/** Parties téléchargées en attente d'ouverture dans l'écran d'analyse, par identifiant. */
+	private val pendingGames = mutableMapOf<Long, Game>()
+
+	/**
+	 * Garde une partie téléchargée pour l'écran d'analyse qui va l'ouvrir.
+	 */
+	fun putPendingGame(inGame: Game) {
+		synchronized(pendingGames) { pendingGames[inGame.id] = inGame }
+	}
+
+	/**
+	 * Retourne et oublie la partie en attente d'identifiant [inGameId], ou null.
+	 */
+	fun takePendingGame(inGameId: Long): Game? = synchronized(pendingGames) { pendingGames.remove(inGameId) }
+
+	/** Texte partagé par une autre application (lien de partie) qui n'a pas pu être lu, à montrer dans l'onglet Analyse. */
+	val sharedAnalysisText = MutableStateFlow<String?>(null)
+
 	/**
 	 * Retourne l'état de la base de puzzles hors ligne : nombre de puzzles et taille du fichier.
 	 */
@@ -352,6 +415,9 @@ class AppContainer(private val context: Context) {
 
 		/** Nombre de puzzles à réviser lus pour choisir le suivant. */
 		private const val kReviewCandidates = 20
+
+		/** Fichiers du livre d'ouvertures de Lichess. */
+		private val kOpeningFiles = listOf("a", "b", "c", "d", "e")
 
 		/** Fenêtre de départ de la lecture des tentatives pour la série de jours. */
 		private const val kStreakWindowDays = 64L

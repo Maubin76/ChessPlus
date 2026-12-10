@@ -102,10 +102,10 @@ fun RealHomeDailySolvedLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 fun RealSettingsShot() = ChessPlusTheme { SettingsContent(Settings(), {}, "1.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}) }
 
 /** Page de réglages entière (jusqu'à « À propos »), en clair et en sombre. */
-private const val kSettingsDevice = "spec:width=384dp,height=1700dp,dpi=450"
+private const val kSettingsDevice = "spec:width=384dp,height=1850dp,dpi=450"
 
 /** Page de réglages entière en grande police. */
-private const val kSettingsLargeDevice = "spec:width=384dp,height=1850dp,dpi=450"
+private const val kSettingsLargeDevice = "spec:width=384dp,height=2250dp,dpi=450"
 
 /** Réglages entiers : essai du moteur terminé dans « À propos ». */
 @PreviewTest

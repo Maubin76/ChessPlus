@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +28,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,11 +43,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,12 +58,12 @@ import com.chessplus.app.R
 import com.chessplus.app.ui.board.rememberPiecePainter
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.app.ui.theme.kLocalDarkTheme
+import com.chessplus.core.model.Color as Side
 import com.chessplus.core.model.Piece
 import com.chessplus.core.model.PieceType
 import com.chessplus.core.model.Square
 import java.text.NumberFormat
 import java.util.Locale
-import com.chessplus.core.model.Color as Side
 
 /*
  * Contrôles réutilisables du design system (chessplus-design/mockups/controles.html) : boutons,
@@ -64,6 +73,9 @@ import com.chessplus.core.model.Color as Side
 
 /** Hauteur tactile minimale des boutons. */
 private const val kTouchHeight = 44
+
+/** Hauteur d'un champ de saisie. */
+private const val kFieldHeight = 48
 
 /** Hauteur de la barre de navigation flottante. */
 private const val kNavHeight = 60
@@ -347,13 +359,21 @@ fun PlainIconButton(inIcon: Int, inDescription: String, inOnClick: () -> Unit) {
 }
 
 /**
- * Chip : icône facultative et valeur en mono, bordure `line`, hauteur 26 dp.
+ * Chip : icône facultative et valeur en mono, bordure `line`, hauteur 26 dp ; [inBackground] la met en
+ * avant (pendule du camp au trait dans l'analyse).
  */
 @Composable
-fun Chip(inText: String, inModifier: Modifier = Modifier, inIcon: Int? = null, inIconTint: Color = ChessPlusTheme.colors.ink, inTextColor: Color = ChessPlusTheme.colors.ink) {
+fun Chip(
+	inText: String,
+	inModifier: Modifier = Modifier,
+	inIcon: Int? = null,
+	inIconTint: Color = ChessPlusTheme.colors.ink,
+	inTextColor: Color = ChessPlusTheme.colors.ink,
+	inBackground: Color = ChessPlusTheme.colors.surfaceRaised,
+) {
 	val vShape = RoundedCornerShape(ChessPlusTheme.radius.radiusSm)
 	Row(
-		inModifier.height(26.dp).clip(vShape).background(ChessPlusTheme.colors.surfaceRaised).border(1.dp, ChessPlusTheme.colors.line, vShape).padding(horizontal = ChessPlusTheme.spacing.space2),
+		inModifier.height(26.dp).clip(vShape).background(inBackground).border(1.dp, ChessPlusTheme.colors.line, vShape).padding(horizontal = ChessPlusTheme.spacing.space2),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1),
 	) {
@@ -495,6 +515,7 @@ fun StatTiles(inTiles: List<Pair<String, String>>, inModifier: Modifier = Modifi
  */
 enum class NavTab {
 	Home,
+	Analysis,
 	Stats,
 	Settings,
 }
@@ -528,6 +549,7 @@ fun FloatingNavBar(inSelected: NavTab, inOnSelect: (NavTab) -> Unit) {
 				val vLabel = stringResource(
 					when (vTab) {
 						NavTab.Home -> R.string.nav_home
+						NavTab.Analysis -> R.string.nav_analysis
 						NavTab.Stats -> R.string.nav_stats
 						NavTab.Settings -> R.string.nav_settings
 					}
@@ -546,6 +568,7 @@ fun FloatingNavBar(inSelected: NavTab, inOnSelect: (NavTab) -> Unit) {
 						painterResource(
 							when (vTab) {
 								NavTab.Home -> R.drawable.ic_ln_home
+								NavTab.Analysis -> R.drawable.ic_ln_analysis
 								NavTab.Stats -> R.drawable.ic_ln_stats
 								NavTab.Settings -> R.drawable.ic_ln_settings
 							}
@@ -639,4 +662,53 @@ fun formatDelta(inDelta: Int): String = when {
 fun formatClock(inMs: Long): String {
 	val vSeconds = (inMs.coerceAtLeast(0) / 1000).toInt()
 	return "%d:%02d".format(vSeconds / 60, vSeconds % 60)
+}
+
+/**
+ * Champ de saisie d'une ligne dans la charte (repris d'AnalyzePlus) : `surfaceRaised`, filet `lineStrong`,
+ * filet `accent` plus épais au focus, texte en Inter ; [inPlaceholder] s'affiche quand il est vide.
+ */
+@Composable
+fun InputField(
+	inValue: String,
+	inOnChange: (String) -> Unit,
+	inPlaceholder: String,
+	inModifier: Modifier = Modifier,
+	inImeAction: ImeAction = ImeAction.Done,
+	inOnAction: () -> Unit = {},
+	inKeyboardType: KeyboardType = KeyboardType.Text,
+) {
+	val vColors = ChessPlusTheme.colors
+	val vShape = RoundedCornerShape(ChessPlusTheme.radius.radiusMd)
+	val vSource = remember { MutableInteractionSource() }
+	val vFocused by vSource.collectIsFocusedAsState()
+	val vBorder by animateColorAsState(if (vFocused) vColors.accent else vColors.lineStrong, tween(150), label = "champ")
+	BasicTextField(
+		value = inValue,
+		onValueChange = inOnChange,
+		singleLine = true,
+		textStyle = ChessPlusTheme.typography.body.copy(color = vColors.ink),
+		cursorBrush = SolidColor(vColors.accent),
+		interactionSource = vSource,
+		keyboardOptions = KeyboardOptions(imeAction = inImeAction, keyboardType = inKeyboardType, autoCorrectEnabled = false),
+		keyboardActions = KeyboardActions(onAny = { inOnAction() }),
+		modifier = inModifier.fillMaxWidth(),
+		decorationBox = { vInner ->
+			Box(
+				Modifier
+					.fillMaxWidth()
+					.heightIn(min = kFieldHeight.dp)
+					.clip(vShape)
+					.background(vColors.surfaceRaised)
+					.border(if (vFocused) 1.5.dp else 1.dp, vBorder, vShape)
+					.padding(horizontal = ChessPlusTheme.spacing.space3),
+				contentAlignment = Alignment.CenterStart,
+			) {
+				if (inValue.isEmpty()) {
+					Text(inPlaceholder, style = ChessPlusTheme.typography.body, color = vColors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				}
+				vInner()
+			}
+		},
+	)
 }

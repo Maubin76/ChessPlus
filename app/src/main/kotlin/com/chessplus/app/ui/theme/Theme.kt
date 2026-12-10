@@ -122,6 +122,12 @@ object ChessPlusTheme {
 		@ReadOnlyComposable
 		get() = kLocalChessPlusColors.current
 
+	/** Couleurs des classifications de coups (analyse des parties). */
+	val moveClasses: MoveClassColors
+		@Composable
+		@ReadOnlyComposable
+		get() = kLocalMoveClassColors.current
+
 	/** Styles de texte. */
 	val typography = ChessPlusTypography
 
@@ -159,7 +165,12 @@ fun ChessPlusTheme(
 			onSurface = vColors.ink, onBackground = vColors.ink, outline = vColors.lineStrong, error = vColors.danger,
 		)
 	}
-	CompositionLocalProvider(kLocalChessPlusColors provides vColors, kLocalDarkTheme provides inDarkTheme, kLocalPieceStyle provides inPieces) {
+	CompositionLocalProvider(
+		kLocalChessPlusColors provides vColors,
+		kLocalDarkTheme provides inDarkTheme,
+		kLocalPieceStyle provides inPieces,
+		kLocalMoveClassColors provides if (inDarkTheme) kDarkMoveClassColors else kLightMoveClassColors,
+	) {
 		MaterialTheme(colorScheme = vScheme, content = inContent)
 	}
 }

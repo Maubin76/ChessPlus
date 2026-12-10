@@ -14,6 +14,7 @@
 
 	<!-- Navigation -->
 	<string name="nav_home">Accueil</string>
+	<string name="nav_analysis">Analyse</string>
 	<string name="nav_stats">Stats</string>
 	<string name="nav_settings">Réglages</string>
 	<string name="action_back">Retour</string>

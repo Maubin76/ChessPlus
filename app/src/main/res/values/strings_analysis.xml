@@ -9,4 +9,87 @@
 	<string name="engine_unavailable">Indisponible sur cet appareil (processeur ARM 64 bits requis)</string>
 	<string name="engine_failed">Le moteur n’a pas répondu</string>
 	<string name="engine_seconds">%1$s s</string>
+
+	<!-- Onglet Analyse -->
+	<string name="analysis_tab">Analyse</string>
+	<string name="analysis_username_title">Tes parties Chess.com</string>
+	<string name="analysis_username_detail">Indique ton pseudo : tes dernières parties s’affichent ici, prêtes à être analysées.</string>
+	<string name="analysis_username_hint">Ton pseudo Chess.com</string>
+	<string name="analysis_username_save">Afficher mes parties</string>
+	<string name="analysis_recent">Tes dernières parties</string>
+	<string name="analysis_refresh">Actualiser</string>
+	<string name="analysis_retry">Réessayer</string>
+	<string name="analysis_recent_empty">Aucune partie terminée ces trois derniers mois.</string>
+	<string name="analysis_other">Autre partie</string>
+	<string name="analysis_link_hint">Lien ou numéro de partie</string>
+	<string name="analysis_link_go">Analyser</string>
+	<string name="analysis_share_tip">Tu peux aussi partager une partie depuis l’application Chess.com.</string>
+	<string name="analysis_analyzed">Parties analysées</string>
+	<string name="analysis_analyzed_mark">Analysée</string>
+	<string name="analysis_win">Gain</string>
+	<string name="analysis_loss">Perte</string>
+	<string name="analysis_draw">Nulle</string>
+	<string name="analysis_class_bullet">Bullet</string>
+	<string name="analysis_class_blitz">Blitz</string>
+	<string name="analysis_class_rapid">Rapide</string>
+	<string name="analysis_class_daily">Correspondance</string>
+	<string name="analysis_class_classical">Classique</string>
+	<string name="analysis_minutes">%1$d min</string>
+	<string name="analysis_minutes_seconds">%1$d min %2$d s</string>
+	<string name="analysis_seconds">%1$d s</string>
+	<string name="analysis_increment">%1$s + %2$d s</string>
+	<plurals name="analysis_days_per_move">
+		<item quantity="one">%d jour par coup</item>
+		<item quantity="other">%d jours par coup</item>
+	</plurals>
+	<string name="analysis_elapsed_now">à l’instant</string>
+	<string name="analysis_elapsed_minutes">il y a %1$d min</string>
+	<string name="analysis_elapsed_hours">il y a %1$d h</string>
+	<string name="analysis_elapsed_yesterday">hier</string>
+	<string name="analysis_elapsed_days">il y a %1$d j</string>
+
+	<!-- Erreurs -->
+	<string name="analysis_error_link">Ce n’est pas un lien de partie. Exemple : chess.com/game/live/189134040280</string>
+	<string name="analysis_error_game">Cette partie ne peut pas être lue.</string>
+	<string name="analysis_error_not_found">Partie %1$s introuvable sur Chess.com.</string>
+	<string name="analysis_error_network">Impossible de joindre Chess.com. Vérifie ta connexion.</string>
+	<string name="analysis_error_not_finished">La partie n’est pas encore terminée.</string>
+	<string name="analysis_error_variant">Variante non prise en charge : %1$s.</string>
+	<string name="analysis_error_unreadable">Réponse de Chess.com illisible.</string>
+	<string name="analysis_error_player">Aucun joueur « %1$s » sur Chess.com. Vérifie ton pseudo dans les réglages.</string>
+
+	<!-- Écran d'analyse -->
+	<string name="analysis_title">Analyse</string>
+	<string name="analysis_title_eco">Analyse · %1$s</string>
+	<string name="analysis_flip">Retourner l’échiquier</string>
+	<string name="analysis_loading">Chargement de la partie…</string>
+	<string name="analysis_review">Bilan</string>
+	<string name="analysis_moves">Coups</string>
+	<string name="analysis_running">Analyse en cours</string>
+	<string name="analysis_analyze">Analyser la partie</string>
+	<string name="analysis_reanalyze">Relancer l’analyse</string>
+	<string name="analysis_engine_unavailable">Stockfish n’est pas disponible sur cet appareil (processeur ARM 64 bits requis).</string>
+	<string name="analysis_engine_failed">Le moteur s’est arrêté.</string>
+	<string name="analysis_start">Départ</string>
+	<string name="analysis_move_of">Coup %1$d/%2$d</string>
+	<string name="analysis_first">Début de la partie</string>
+	<string name="analysis_previous">Coup précédent</string>
+	<string name="analysis_next">Coup suivant</string>
+	<string name="analysis_last">Fin de la partie</string>
+	<string name="analysis_verdict">%1$s.</string>
+	<string name="analysis_best">Meilleur :</string>
+	<string name="analysis_line_best">Meilleure suite</string>
+	<string name="analysis_line_expected">Suite prévue</string>
+
+	<!-- Classifications des coups -->
+	<string name="class_brilliant">Brillant</string>
+	<string name="class_great">Très bon</string>
+	<string name="class_best">Meilleur</string>
+	<string name="class_excellent">Excellent</string>
+	<string name="class_good">Bon</string>
+	<string name="class_book">Théorique</string>
+	<string name="class_inaccuracy">Imprécision</string>
+	<string name="class_mistake">Erreur</string>
+	<string name="class_miss">Manqué</string>
+	<string name="class_blunder">Gaffe</string>
 </resources>

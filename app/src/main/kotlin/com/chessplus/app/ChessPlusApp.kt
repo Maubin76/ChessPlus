@@ -27,9 +27,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chessplus.app.analysis.AnalysisHomeScreen
+import com.chessplus.app.analysis.AnalysisHomeViewModel
+import com.chessplus.app.analysis.AnalysisScreen
+import com.chessplus.app.analysis.AnalysisViewModel
 import com.chessplus.app.game.ChallengeKind
 import com.chessplus.app.game.DailyDays
-import com.chessplus.app.widget.ChessPlusWidget
 import com.chessplus.app.game.GameMode
 import com.chessplus.app.game.GameScreen
 import com.chessplus.app.game.GameViewModel
@@ -50,7 +53,10 @@ import com.chessplus.app.stats.ThemeStatsScreen
 import com.chessplus.app.stats.ThemeStatsViewModel
 import com.chessplus.app.training.TargetedScreen
 import com.chessplus.app.training.TargetedViewModel
+import com.chessplus.app.ui.components.NavTab
 import com.chessplus.app.ui.theme.ChessPlusTheme
+import com.chessplus.app.widget.ChessPlusWidget
+import com.chessplus.core.chesscom.GameReference
 import com.chessplus.core.model.ThemeSet
 import kotlinx.coroutines.launch
 
@@ -66,6 +72,8 @@ fun ChessPlusApp(
 	inOnRestart: () -> Unit = {},
 	inOpen: String? = null,
 	inOnOpened: () -> Unit = {},
+	inShared: String? = null,
+	inOnShared: () -> Unit = {},
 ) {
 	val vNavigation: NavigationViewModel = viewModel()
 	val vSettings by inContainer.settingsStore.settings.collectAsStateWithLifecycle()
@@ -81,6 +89,21 @@ fun ChessPlusApp(
 			val vDay = DailyDays.keyOf(System.currentTimeMillis())
 			inContainer.dailyStore.puzzleFor(vDay)?.let { vNavigation.navigate(Destination.Game(GameMode.Daily(vDay, it.id))) }
 			inOnOpened()
+		}
+	}
+	// Partage depuis l'application Chess.com : la partie s'ouvre dans l'analyse, par-dessus l'onglet
+	// Analyse ; un texte qui n'est pas un lien de partie est montré dans l'onglet avec son erreur.
+	val vRoot = vNavigation.backStack.firstOrNull()?.destination
+	LaunchedEffect(inShared, vRoot) {
+		if (inShared != null && vNavigation.isInitialized && inContainer.hasPlayer()) {
+			vNavigation.selectTab(NavTab.Analysis)
+			val vReference = GameReference.parse(inShared)
+			if (vReference != null) {
+				vNavigation.navigate(Destination.Analysis(vReference.id, vReference.kind))
+			} else {
+				inContainer.sharedAnalysisText.value = inShared
+			}
+			inOnShared()
 		}
 	}
 	val vEntry = vNavigation.backStack.lastOrNull()
@@ -153,6 +176,16 @@ fun ChessPlusApp(
 						inStageImport = inContainer::stageImport,
 						inRestart = inOnRestart,
 						inCheckEngine = inContainer::engineCheck,
+					)
+					Destination.AnalysisHome -> AnalysisHomeScreen(
+						inViewModel = viewModel(factory = AnalysisHomeViewModel.factory(inContainer)),
+						inOnOpen = { inId, inKind -> vNavigation.navigate(Destination.Analysis(inId, inKind)) },
+						inOnTab = vNavigation::selectTab,
+					)
+					is Destination.Analysis -> AnalysisScreen(
+						inViewModel = viewModel(factory = AnalysisViewModel.factory(inContainer, vDestination.gameId, vDestination.kind)),
+						inCoordinates = vSettings.coordinates,
+						inOnBack = vBack,
 					)
 					Destination.Targeted -> TargetedScreen(
 						inViewModel = viewModel(factory = TargetedViewModel.factory(inContainer)),

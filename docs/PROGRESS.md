@@ -9,8 +9,8 @@
 | 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, validée le 2026-12-10 |
 | 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, validée le 2026-12-10 (S24 : profondeur 20 en 1,7 s) |
 | 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, validée le 2026-12-10 |
-| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, à valider |
-| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | à faire |
+| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, validée le 2026-12-10 |
+| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, à valider |
 | 5 | Mode de jeu « Mes erreurs » | à faire |
 | 6 | Vérification complète, test sur le téléphone avec accord | à faire |
 | 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | à faire |
@@ -40,6 +40,15 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Sauvegarde et import : la copie de la base couvre les nouvelles tables ; une sauvegarde de la v2.0.0 (v5) est acceptée et passe en v6 à l'ouverture, sans perte (testé).
 - Réglages : pseudo Chess.com (`chessComUsername`) et vitesse d'analyse (`analysisSpeed` : Rapide 16 / 0,4 s, Normal 20 / 1 s, Approfondi 24 / 2,5 s, `AnalysisSpeed` dans `:analysis`) dans le `SettingsStore` ; leur écran vient à l'étape 4.
 - Tests : `AnalysisRepositoryTest` (aller-retour, erreurs retrouvées, 50 parties, codage), migration depuis la v5, sauvegarde avec une partie analysée. Le test « solvedSaved » d'AnalyzePlus est ainsi repris : 51 des 58.
+
+Étape 4 (2026-12-10) :
+- Thème : `MoveClassColors` (`ChessPlusTheme.moveClasses`), pastilles et icônes de badges d'AnalyzePlus, `InputField`, fond réglable de `Chip`, icône `ic_ln_analysis` (loupe).
+- `ChessBoard` : flèches et pastille d'angle (paramètres facultatifs, l'échiquier reste indépendant de l'analyse) ; `EvalBar`.
+- Écrans (`app/.../analysis/`) : onglet Analyse (`AnalysisHomeViewModel`, `AnalysisHomeScreen`), écran d'analyse (`AnalysisViewModel` : relecture d'une partie gardée ou analyse avec la vitesse des réglages puis enregistrement ; moteur arrêté quand l'écran est quitté), vues du bilan, textes et formats (`AnalysisTexts`, mots dans `strings_analysis.xml`).
+- Navigation : `NavTab.Analysis`, destinations `AnalysisHome` et `Analysis(gameId, kind)` avec leur codage ; partage `SEND` (texte) reçu par `MainActivity` (`launchMode="singleTop"`, `adjustResize`) ; permission `INTERNET`.
+- Réglages : section « Analyse » (pseudo Chess.com, vitesse).
+- Tests : formats (évaluations, pendules, dates, cadences, ancienneté, issue d'une partie) repris des tests de notation d'AnalyzePlus, navigation ; test de fumée : onglet Analyse. Tests d'AnalyzePlus : 55 des 58 repris ; « frenchNotation » abandonné (notation anglaise), la traduction des fins de partie n'était affichée nulle part ; restent la session et les coups de « Réessayer » pour l'étape 5.
+- Captures : onglet Analyse (clair, sombre, sans pseudo, chargement, grande police), analyse (imprécision en clair et en sombre, mat avec l'échiquier retourné, analyse en cours, grande police), réglages entiers.
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

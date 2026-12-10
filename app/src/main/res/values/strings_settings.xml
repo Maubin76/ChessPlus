@@ -44,6 +44,17 @@
 	<string name="set_theme_dark">Sombre</string>
 
 	<!-- À propos -->
+	<string name="set_section_analysis">Analyse</string>
+	<string name="set_chesscom">Pseudo Chess.com</string>
+	<string name="set_chesscom_none">Aucun</string>
+	<string name="set_chesscom_detail">Tes dernières parties et ton côté de l’échiquier</string>
+	<string name="set_chesscom_dialog">Tes dernières parties s’affichent dans l’onglet Analyse, et l’échiquier se place de ton côté.</string>
+	<string name="set_speed_fast">Rapide</string>
+	<string name="set_speed_normal">Normal</string>
+	<string name="set_speed_deep">Approfondi</string>
+	<string name="set_speed_fast_detail">Jusqu’à 30 s pour 40 coups</string>
+	<string name="set_speed_normal_detail">Jusqu’à 1 min 20 pour 40 coups</string>
+	<string name="set_speed_deep_detail">Jusqu’à 3 min 20 pour 40 coups</string>
 	<string name="set_section_about">À propos</string>
 	<string name="set_version">Version</string>
 	<string name="set_credits">Crédits</string>

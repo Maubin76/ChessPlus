@@ -17,18 +17,32 @@ import com.chessplus.app.widget.ChessPlusWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Activité unique de ChessPlus.
+ * Activité unique de ChessPlus. Reçoit aussi les liens de parties partagés par l'application
+ * Chess.com (bouton « Partager »).
  */
 class MainActivity : ComponentActivity() {
 	/** Écran demandé par le widget (« daily »), en attente d'être ouvert, ou null. */
 	private val pendingOpen = MutableStateFlow<String?>(null)
 
+	/** Texte partagé par une autre application (lien de partie), en attente d'être ouvert, ou null. */
+	private val pendingShare = MutableStateFlow<String?>(null)
+
 	/**
-	 * Reçoit une nouvelle intention (widget touché alors que l'application est ouverte).
+	 * Reçoit une nouvelle intention (widget touché ou partage alors que l'application est ouverte).
 	 */
 	override fun onNewIntent(inIntent: Intent) {
 		super.onNewIntent(inIntent)
 		pendingOpen.value = inIntent.getStringExtra(ChessPlusWidget.kExtraOpen)
+		readShare(inIntent)
+	}
+
+	/**
+	 * Retient le texte d'une intention de partage, s'il y en a un.
+	 */
+	private fun readShare(inIntent: Intent?) {
+		if (inIntent?.action == Intent.ACTION_SEND) {
+			inIntent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { pendingShare.value = it }
+		}
 	}
 
 	/**
@@ -47,6 +61,7 @@ class MainActivity : ComponentActivity() {
 		super.onCreate(savedInstanceState)
 		if (savedInstanceState == null) {
 			pendingOpen.value = intent?.getStringExtra(ChessPlusWidget.kExtraOpen)
+			readShare(intent)
 		}
 		enableEdgeToEdge()
 		val vContainer = (application as ChessPlusApplication).container
@@ -64,7 +79,12 @@ class MainActivity : ComponentActivity() {
 			}
 			ChessPlusTheme(inDarkTheme = vDark, inBoard = vSettings.boardTheme, inPieces = vSettings.pieceStyle) {
 				val vOpen by pendingOpen.collectAsStateWithLifecycle()
-				ChessPlusApp(vContainer, vVersion, inOnExit = { finish() }, inOnRestart = ::restart, inOpen = vOpen, inOnOpened = { pendingOpen.value = null })
+				val vShared by pendingShare.collectAsStateWithLifecycle()
+				ChessPlusApp(
+					vContainer, vVersion, inOnExit = { finish() }, inOnRestart = ::restart,
+					inOpen = vOpen, inOnOpened = { pendingOpen.value = null },
+					inShared = vShared, inOnShared = { pendingShare.value = null },
+				)
 			}
 		}
 	}

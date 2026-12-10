@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,24 +28,26 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.chessplus.app.R
 import com.chessplus.app.game.BadgeKind
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.core.model.Color
 import com.chessplus.core.model.Move
@@ -52,7 +55,10 @@ import com.chessplus.core.model.Piece
 import com.chessplus.core.model.PieceType
 import com.chessplus.core.model.Square
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Durée de l'animation d'un coup. */
 private const val kMoveAnimationMs = 300
@@ -86,6 +92,12 @@ private const val kFlashMs = 700
 
 /** Amplitude du tremblement de l'échiquier sur une erreur. */
 private const val kShakeDp = 7f
+
+/** Opacité des flèches (meilleur coup de l'analyse). */
+private const val kArrowAlpha = 0.78f
+
+/** Taille de la pastille d'angle (classification du dernier coup), en fraction de la case. */
+private const val kCornerBadgeRatio = 0.4f
 
 /**
  * Retourne la ressource cburnett d'une pièce.
@@ -209,6 +221,8 @@ fun ChessBoard(
 	inOnDragStart: (Square) -> Unit,
 	inOnDrop: (Square, Square?) -> Unit,
 	inModifier: Modifier = Modifier,
+	inArrows: List<Move> = emptyList(),
+	inCornerBadge: Pair<Square, @Composable (Dp) -> Unit>? = null,
 ) {
 	val vColors = ChessPlusTheme.colors
 	val vTextMeasurer = rememberTextMeasurer()
@@ -394,6 +408,45 @@ fun ChessBoard(
 						.size(vSquareDp)
 						.scale(kDragScale),
 				)
+			}
+		}
+
+		// Flèches (meilleur coup de l'analyse), au-dessus des pièces, une fois le glissement terminé.
+		if (inArrows.isNotEmpty()) {
+			val vArrowColor = vColors.accent.copy(alpha = kArrowAlpha)
+			Canvas(Modifier.fillMaxSize().zIndex(2f).graphicsLayer { alpha = vProgress.value }) {
+				for (vArrow in inArrows) {
+					val vHalf = Offset(vSquarePx / 2, vSquarePx / 2)
+					val vStart = vGeometry.topLeft(vArrow.from) + vHalf
+					val vEnd = vGeometry.topLeft(vArrow.to) + vHalf
+					val vAngle = atan2(vEnd.y - vStart.y, vEnd.x - vStart.x)
+					val vHead = vSquarePx * 0.36f
+					val vShaftEnd = vEnd - Offset(cos(vAngle) * vHead * 0.8f, sin(vAngle) * vHead * 0.8f)
+					drawLine(vArrowColor, vStart, vShaftEnd, strokeWidth = vSquarePx * 0.15f, cap = StrokeCap.Butt)
+					val vPath = Path().apply {
+						moveTo(vEnd.x, vEnd.y)
+						lineTo(vEnd.x - cos(vAngle - 0.55f) * vHead, vEnd.y - sin(vAngle - 0.55f) * vHead)
+						lineTo(vEnd.x - cos(vAngle + 0.55f) * vHead, vEnd.y - sin(vAngle + 0.55f) * vHead)
+						close()
+					}
+					drawPath(vPath, vArrowColor)
+				}
+			}
+		}
+
+		// Pastille d'angle : coin haut droit de la case, débordant légèrement (classification du dernier coup).
+		inCornerBadge?.let { (inSquare, inContent) ->
+			val vCorner = vGeometry.topLeft(inSquare)
+			val vBadgePx = vSquarePx * kCornerBadgeRatio
+			val vX = (vCorner.x + vSquarePx - vBadgePx * 0.8f).coerceAtMost(vSquarePx * 8 - vBadgePx)
+			val vY = (vCorner.y - vBadgePx * 0.2f).coerceAtLeast(0f)
+			Box(
+				Modifier
+					.zIndex(3f)
+					.offset { IntOffset(vX.roundToInt(), vY.roundToInt()) }
+					.graphicsLayer { alpha = vProgress.value },
+			) {
+				inContent(vSquareDp * kCornerBadgeRatio)
 			}
 		}
 	}
