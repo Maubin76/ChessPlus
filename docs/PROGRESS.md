@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, validée le 2026-12-10 |
 | 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, validée le 2026-12-10 (S24 : profondeur 20 en 1,7 s) |
-| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, à valider |
-| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | à faire |
+| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, validée le 2026-12-10 |
+| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, à valider |
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | à faire |
 | 5 | Mode de jeu « Mes erreurs » | à faire |
 | 6 | Vérification complète, test sur le téléphone avec accord | à faire |
@@ -32,6 +32,14 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Défaut découvert : un test d'AnalyzePlus jouait un coup illégal (dame d5-d1 à travers le pion d2) que `isMoveLegal` de chesslib acceptait ; les règles de ChessPlus le refusent, le test joue maintenant un vrai échange de dames.
 - **Calibrage** : à partir des analyses gardées par AnalyzePlus (50 parties), les trois journaux (pentes, planchers, agrégations) sont identiques octet pour octet ; pente de Lichess et plancher 10 : écart absolu moyen 3,66 chez les joueurs forts et 6,07 vers 1200. Nouvelle analyse complète par le Stockfish Windows natif avec le code de ChessPlus : 3,88 et 6,26 (mêmes 3 629 positions ; 78 % de meilleurs coups identiques, écart médian 6 centièmes : variation normale d'une recherche multifil limitée à 1 s par position).
 - **Tests d'AnalyzePlus (58)** : 50 repris dans `:core` et `:analysis` (dont 9 facultatifs : vrai moteur, API Chess.com, calibrage ; tous passés avec le Stockfish natif). Restent pour la suite : 5 tests de textes affichés (notation française, évaluations, fins de partie et cadences, ancienneté, pendules) à l'étape 4 ; la session et les coups de « Réessayer » à l'étape 5 (machinerie des puzzles et règles de `:core`) ; la sauvegarde des erreurs retrouvées à l'étape 3 (Room).
+- Notation des coups : lettres anglaises partout, dans l'analyse comme dans les puzzles (décision de Mathieu le 2026-12-10).
+
+Étape 3 (2026-12-10) :
+- Base utilisateur **v6** (migration automatique 5 → 6, nouvelles tables) : `analyzed_game` (joueurs, en-têtes, coups UCI, pendules, précisions, date d'analyse), `analyzed_position` (meilleur coup, lignes du moteur tronquées à 8 coups, classification du coup qui mène à la position, pour le mode « Mes erreurs » sans recharger le livre d'ouvertures), `retry_solved` (erreurs retrouvées).
+- `AnalysisRepository` (`:data`, qui dépend désormais de `:analysis`) : enregistrement d'une partie analysée et de son bilan dans une transaction, relecture (coups rejoués), liste des parties analysées, erreurs retrouvées ; au plus 50 parties, une partie analysée de nouveau remplace la précédente et garde ses erreurs retrouvées. Pas de reprise des données d'AnalyzePlus.
+- Sauvegarde et import : la copie de la base couvre les nouvelles tables ; une sauvegarde de la v2.0.0 (v5) est acceptée et passe en v6 à l'ouverture, sans perte (testé).
+- Réglages : pseudo Chess.com (`chessComUsername`) et vitesse d'analyse (`analysisSpeed` : Rapide 16 / 0,4 s, Normal 20 / 1 s, Approfondi 24 / 2,5 s, `AnalysisSpeed` dans `:analysis`) dans le `SettingsStore` ; leur écran vient à l'étape 4.
+- Tests : `AnalysisRepositoryTest` (aller-retour, erreurs retrouvées, 50 parties, codage), migration depuis la v5, sauvegarde avec une partie analysée. Le test « solvedSaved » d'AnalyzePlus est ainsi repris : 51 des 58.
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

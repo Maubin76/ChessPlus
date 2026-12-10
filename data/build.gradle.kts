@@ -28,6 +28,7 @@ kotlin {
 	sourceSets {
 		commonMain.dependencies {
 			api(project(":core"))
+			api(project(":analysis"))
 			api(libs.room.runtime)
 			implementation(libs.sqlite.bundled)
 			implementation(libs.kotlinx.coroutines.core)
