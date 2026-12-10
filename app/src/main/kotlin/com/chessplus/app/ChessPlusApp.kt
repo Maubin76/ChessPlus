@@ -152,6 +152,7 @@ fun ChessPlusApp(
 						inExport = inContainer::exportProgress,
 						inStageImport = inContainer::stageImport,
 						inRestart = inOnRestart,
+						inCheckEngine = inContainer::engineCheck,
 					)
 					Destination.Targeted -> TargetedScreen(
 						inViewModel = viewModel(factory = TargetedViewModel.factory(inContainer)),

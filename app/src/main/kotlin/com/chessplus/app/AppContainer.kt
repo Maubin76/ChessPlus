@@ -2,6 +2,8 @@ package com.chessplus.app
 
 import android.content.Context
 import com.chessplus.app.game.ChallengeKind
+import com.chessplus.app.analysis.EngineCheckUi
+import com.chessplus.app.analysis.checkEngine
 import com.chessplus.app.game.ChallengeStore
 import com.chessplus.app.game.DailyDays
 import com.chessplus.app.game.DailyStore
@@ -239,6 +241,11 @@ class AppContainer(private val context: Context) {
 			vWindowDays *= 2
 		}
 	}
+
+	/**
+	 * Essaie le moteur d'analyse (réglages, « À propos ») : analyse de la position de départ.
+	 */
+	suspend fun engineCheck(): EngineCheckUi = checkEngine(context, rules)
 
 	/**
 	 * Retourne l'état de la base de puzzles hors ligne : nombre de puzzles et taille du fichier.

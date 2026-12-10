@@ -6,8 +6,8 @@
 
 | Étape | Contenu | État |
 | --- | --- | --- |
-| 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, à valider |
-| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | à faire |
+| 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, validée le 2026-12-10 |
+| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, test sur le S24 à faire |
 | 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | à faire |
 | 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | à faire |
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | à faire |
@@ -16,6 +16,12 @@
 | 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | à faire |
 
 Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-analyse` dans `main`, pas avant.
+
+Étape 1 (2026-12-10) :
+- Tâche Gradle `downloadStockfish` reprise d'AnalyzePlus : archive officielle `sf_19` Android ARM64, empreinte SHA-256 vérifiée, gardée dans `~/.gradle/caches/chessplus/stockfish` ; binaire installé comme `lib/arm64-v8a/libstockfish.so` (`useLegacyPackaging`, extrait sur le téléphone), licence dans `assets/stockfish-license.txt`. APK release : 106 Mo (27 Mo avant).
+- Module `:analysis` créé dès cette étape avec la partie moteur seulement (`Score`, `Engine`, `UciInfo` en commonMain, `UciEngine` en jvmShared) et ses tests (8 repris d'AnalyzePlus, plus un test facultatif avec le vrai Stockfish, variable `STOCKFISH_COMMAND`, binaire Windows natif). Le reste du code d'analyse arrive à l'étape 2. `kStandardFen` ajouté à `:core`.
+- Essai du moteur dans Réglages › À propos (« Moteur d'analyse ») : analyse de la position de départ à la profondeur 20, avec la durée, le meilleur coup et le nombre de cœurs ; « Indisponible sur cet appareil » sans binaire ARM64. Stockfish cité dans les crédits.
+- CI : archive de Stockfish en cache ; les push sur `fusion-analyse` lancent les tests et le test de fumée sur émulateur (le job de version, donc la release, reste réservé à `main`).
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

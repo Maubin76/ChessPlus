@@ -13,6 +13,7 @@ import com.chessplus.app.game.DailyDays
 import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import com.chessplus.app.analysis.EngineCheckUi
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -145,9 +147,18 @@ fun SettingsScreen(
 	inExport: suspend (OutputStream) -> Unit = {},
 	inStageImport: suspend (InputStream) -> Boolean = { false },
 	inRestart: () -> Unit = {},
+	inCheckEngine: suspend () -> EngineCheckUi = { EngineCheckUi.Unavailable },
 ) {
 	val vSettings by inStore.settings.collectAsStateWithLifecycle()
 	val vScope = rememberCoroutineScope()
+	// Essai du moteur : arrêté (et le moteur fermé) si l'écran est quitté pendant l'analyse.
+	var vEngine by remember { mutableStateOf<EngineCheckUi>(EngineCheckUi.Idle) }
+	val vOnEngineCheck: () -> Unit = {
+		if (vEngine != EngineCheckUi.Running) {
+			vEngine = EngineCheckUi.Running
+			vScope.launch { vEngine = inCheckEngine() }
+		}
+	}
 	var vBackupDialog by rememberSaveable { mutableStateOf<BackupDialog?>(null) }
 	val vResolver = LocalContext.current.contentResolver
 	val vExportedText = stringResource(R.string.set_export_done)
@@ -190,6 +201,8 @@ fun SettingsScreen(
 		vSettings, inStore::update, inVersion, vBaseInfo, inOnLevel, inOnTab, vOnReminderChange,
 		inOnExport = { vExportLauncher.launch(kBackupPrefix + DailyDays.keyOf(System.currentTimeMillis()) + kBackupExtension) },
 		inOnImport = { vBackupDialog = BackupDialog.Confirm },
+		inEngine = vEngine,
+		inOnEngineCheck = vOnEngineCheck,
 	)
 	when (vBackupDialog) {
 		BackupDialog.Confirm -> ConfirmImportDialog({ vBackupDialog = null }) {
@@ -231,7 +244,8 @@ private fun ConfirmImportDialog(inOnCancel: () -> Unit, inOnConfirm: () -> Unit)
 }
 
 /**
- * Contenu des réglages, sans état métier (prévisualisable). [inBaseInfo] vaut null pendant la lecture de la base.
+ * Contenu des réglages, sans état métier (prévisualisable). [inBaseInfo] vaut null pendant la lecture de la base ;
+ * [inEngine] est l'état de l'essai du moteur, lancé par [inOnEngineCheck].
  */
 @Composable
 fun SettingsContent(
@@ -244,6 +258,8 @@ fun SettingsContent(
 	inOnReminderChange: (Boolean) -> Unit = { inOn -> inOnUpdate { it.copy(reminder = inOn) } },
 	inOnExport: () -> Unit = {},
 	inOnImport: () -> Unit = {},
+	inEngine: EngineCheckUi = EngineCheckUi.Idle,
+	inOnEngineCheck: () -> Unit = {},
 ) {
 	val vColors = ChessPlusTheme.colors
 	var vDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -337,6 +353,11 @@ fun SettingsContent(
 							ListRow {
 								RowTexts(stringResource(R.string.set_version), null)
 								Text(inVersion, style = ChessPlusTheme.typography.movesSmall, color = vColors.inkMuted)
+							}
+						},
+						{
+							ListRow(inOnClick = inOnEngineCheck.takeIf { inEngine != EngineCheckUi.Running }) {
+								RowTexts(stringResource(R.string.engine_title), engineCheckText(inEngine))
 							}
 						},
 						{
@@ -570,4 +591,22 @@ private fun PiecesDialog(inStyle: PieceStyle, inOnChoose: (PieceStyle) -> Unit, 
 			Text(stringResource(R.string.set_pieces_dialog_detail), style = ChessPlusTheme.typography.small, color = vColors.inkMuted)
 		}
 	}
+}
+
+/**
+ * Retourne le texte de l'essai du moteur : invitation, analyse en cours, résultat ou erreur.
+ */
+@Composable
+private fun engineCheckText(inEngine: EngineCheckUi): String = when (inEngine) {
+	EngineCheckUi.Idle -> stringResource(R.string.engine_idle)
+	EngineCheckUi.Running -> stringResource(R.string.engine_running)
+	EngineCheckUi.Unavailable -> stringResource(R.string.engine_unavailable)
+	EngineCheckUi.Failed -> stringResource(R.string.engine_failed)
+	is EngineCheckUi.Done -> stringResource(
+		R.string.engine_done,
+		inEngine.depth,
+		stringResource(R.string.engine_seconds, String.format(Locale.FRANCE, "%.1f", inEngine.durationMs / 1000.0)),
+		inEngine.bestMove,
+		inEngine.threads,
+	)
 }

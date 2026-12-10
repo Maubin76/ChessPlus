@@ -1,8 +1,8 @@
-# Intégration continue (même organisation que PatrimoinePlus) : à chaque push sur main
-# (seulement), lance tous les tests JVM (:core, :data, :puzzle-builder, :app) puis construit
-# l'APK debug. Les rapports de tests sont joints à l'exécution en cas d'échec. Les branches de
-# travail ne la déclenchent pas ; elle reste lançable à la main depuis l'onglet Actions
-# (workflow_dispatch).
+# Intégration continue (même organisation que PatrimoinePlus) : à chaque push sur main ou sur
+# fusion-analyse, lance tous les tests JVM (:core, :data, :analysis, :puzzle-builder, :app) puis
+# construit l'APK debug. Les rapports de tests sont joints à l'exécution en cas d'échec. Les autres
+# branches de travail ne la déclenchent pas ; elle reste lançable à la main depuis l'onglet Actions
+# (workflow_dispatch). Seul main publie une release.
 #
 # La base des problèmes (app/src/main/assets/puzzles.db) n'est pas versionnée : les jobs qui
 # produisent un APK release la génèrent à partir du CSV Lichess, téléchargé une fois par mois
@@ -17,13 +17,18 @@
 # commitée sur main par la CI. Puis APK signé (clé des secrets KEYSTORE_BASE64, KEY_ALIAS,
 # KEY_PASSWORD) et release GitHub « vX.Y » ou « vX.Y.Z » avec l'APK.
 #
+# Stockfish 19 (binaire Android ARM64, environ 80 Mo) est téléchargé par la tâche Gradle downloadStockfish,
+# empreinte vérifiée, et gardé en cache entre les exécutions. Le test de fumée sur émulateur x86_64 ne lance
+# pas le moteur (binaire ARM64) : il vérifie seulement que l'application démarre.
+#
 # Les captures des @Preview (validateDebugScreenshotTest) ne sont pas vérifiées ici : leur rendu
 # dépend du système (polices, anticrénelage) et les références sont produites sous Windows.
 name: CI
 
 on:
   push:
-    branches: [main]
+    # fusion-analyse : tests et test de fumée seulement (le job de version, et donc la release, est réservé à main).
+    branches: [main, fusion-analyse]
   workflow_dispatch:
 
 # Exécutions à la suite, sans en interrompre une : une release coupée en plein milieu
@@ -54,8 +59,14 @@ jobs:
       - name: Préparer Gradle (avec cache)
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Récupérer l'archive de Stockfish (cache)
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/chessplus/stockfish
+          key: stockfish-sf_19-ebb24051aa4a222b
+
       - name: Lancer les tests
-        run: ./gradlew :core:allTests :data:allTests :puzzle-builder:test :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :core:allTests :data:allTests :analysis:allTests :puzzle-builder:test :app:testDebugUnitTest --stacktrace
 
       - name: Construire l'APK debug
         run: ./gradlew :app:assembleDebug
@@ -70,6 +81,8 @@ jobs:
             core/build/test-results/
             data/build/reports/tests/
             data/build/test-results/
+            analysis/build/reports/tests/
+            analysis/build/test-results/
             puzzle-builder/build/reports/tests/
             puzzle-builder/build/test-results/
             app/build/reports/tests/
@@ -94,6 +107,12 @@ jobs:
 
       - name: Préparer Gradle (avec cache)
         uses: gradle/actions/setup-gradle@v6
+
+      - name: Récupérer l'archive de Stockfish (cache)
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/chessplus/stockfish
+          key: stockfish-sf_19-ebb24051aa4a222b
 
       - name: Mois courant (clé du cache du CSV Lichess)
         id: month
@@ -197,6 +216,12 @@ jobs:
 
       - name: Préparer Gradle (avec cache)
         uses: gradle/actions/setup-gradle@v6
+
+      - name: Récupérer l'archive de Stockfish (cache)
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/chessplus/stockfish
+          key: stockfish-sf_19-ebb24051aa4a222b
 
       - name: Vérifier la présence de la clé de signature
         env:

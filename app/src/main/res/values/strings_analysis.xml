@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes de l'analyse des parties (fusion d'AnalyzePlus). -->
+<resources>
+	<!-- Essai du moteur (Réglages, À propos) -->
+	<string name="engine_title">Moteur d’analyse</string>
+	<string name="engine_idle">Stockfish 19 · touche pour l’essayer</string>
+	<string name="engine_running">Analyse de la position de départ…</string>
+	<string name="engine_done">Profondeur %1$d en %2$s · meilleur coup %3$s · %4$d cœurs</string>
+	<string name="engine_unavailable">Indisponible sur cet appareil (processeur ARM 64 bits requis)</string>
+	<string name="engine_failed">Le moteur n’a pas répondu</string>
+	<string name="engine_seconds">%1$s s</string>
+</resources>
