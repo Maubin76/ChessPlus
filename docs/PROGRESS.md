@@ -7,8 +7,8 @@
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, validée le 2026-12-10 |
-| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, test sur le S24 à faire |
-| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | à faire |
+| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, validée le 2026-12-10 (S24 : profondeur 20 en 1,7 s) |
+| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, à valider |
 | 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | à faire |
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | à faire |
 | 5 | Mode de jeu « Mes erreurs » | à faire |
@@ -22,6 +22,16 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Module `:analysis` créé dès cette étape avec la partie moteur seulement (`Score`, `Engine`, `UciInfo` en commonMain, `UciEngine` en jvmShared) et ses tests (8 repris d'AnalyzePlus, plus un test facultatif avec le vrai Stockfish, variable `STOCKFISH_COMMAND`, binaire Windows natif). Le reste du code d'analyse arrive à l'étape 2. `kStandardFen` ajouté à `:core`.
 - Essai du moteur dans Réglages › À propos (« Moteur d'analyse ») : analyse de la position de départ à la profondeur 20, avec la durée, le meilleur coup et le nombre de cœurs ; « Indisponible sur cet appareil » sans binaire ARM64. Stockfish cité dans les crédits.
 - CI : archive de Stockfish en cache ; les push sur `fusion-analyse` lancent les tests et le test de fumée sur émulateur (le job de version, donc la release, reste réservé à `main`).
+- Essai sur le Galaxy S24 par Mathieu : Stockfish démarre, profondeur 20 en 1,7 s depuis la position de départ.
+
+Étape 2 (2026-12-10) :
+- `org.json` remplacé par **kotlinx-serialization-json 1.13.0** (choix de Mathieu ; arbre JSON seulement, sans plugin de compilation).
+- `:core` : `chesscom/GameReference` et `chesscom/Tcn` (le décodage TCN rend des `Move` de `core.model`).
+- `:analysis` commonMain : modèle de partie (`Game`, `Player`, `GameMove`), `GameReplay` (rejeu par `ChessRules`, notation algébrique de `:core`, lettres anglaises), `WinChances`, `Accuracy`, `GameAnalyzer`, `GameReview` (classification), `OpeningBook`, `MoveComments` (données : l'application composera les phrases avec ses textes), `Retry` (choix des positions et validation ; les coups légaux passent par `ChessRules`), lecture JSON de Chess.com (`ArchiveGame`, `ChessComParser`, erreurs typées sans texte affiché). jvmShared : `UciEngine`, `ChesslibMaterial` (derrière l'interface `MaterialRules`), `OpeningBookLoader`, `ChessComClient` (User-Agent « ChessPlus (Android) » seulement).
+- Livre d'ouvertures de Lichess (CC0) dans `app/src/main/assets/openings/`.
+- Défaut découvert : un test d'AnalyzePlus jouait un coup illégal (dame d5-d1 à travers le pion d2) que `isMoveLegal` de chesslib acceptait ; les règles de ChessPlus le refusent, le test joue maintenant un vrai échange de dames.
+- **Calibrage** : à partir des analyses gardées par AnalyzePlus (50 parties), les trois journaux (pentes, planchers, agrégations) sont identiques octet pour octet ; pente de Lichess et plancher 10 : écart absolu moyen 3,66 chez les joueurs forts et 6,07 vers 1200. Nouvelle analyse complète par le Stockfish Windows natif avec le code de ChessPlus : 3,88 et 6,26 (mêmes 3 629 positions ; 78 % de meilleurs coups identiques, écart médian 6 centièmes : variation normale d'une recherche multifil limitée à 1 s par position).
+- **Tests d'AnalyzePlus (58)** : 50 repris dans `:core` et `:analysis` (dont 9 facultatifs : vrai moteur, API Chess.com, calibrage ; tous passés avec le Stockfish natif). Restent pour la suite : 5 tests de textes affichés (notation française, évaluations, fins de partie et cadences, ancienneté, pendules) à l'étape 4 ; la session et les coups de « Réessayer » à l'étape 5 (machinerie des puzzles et règles de `:core`) ; la sauvegarde des erreurs retrouvées à l'étape 3 (Room).
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

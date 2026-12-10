@@ -42,9 +42,13 @@ kotlin {
 		commonMain.dependencies {
 			implementation(project(":core"))
 			implementation(libs.kotlinx.coroutines.core)
+			implementation(libs.kotlinx.serialization.json)
 		}
 		commonTest.dependencies {
 			implementation(libs.kotlin.test)
+		}
+		getByName("jvmSharedMain").dependencies {
+			implementation(libs.chesslib)
 		}
 	}
 }
