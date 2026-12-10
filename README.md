@@ -163,4 +163,9 @@ sur [database.lichess.org](https://database.lichess.org/#puzzles).
 | Icônes au trait (`app/src/main/res/drawable/ic_ln_*.xml`) | design system ChessPlus | — |
 | chesslib (dépendance) | Ben-Hur Carlos Vieira Langoni Junior | Apache 2.0 |
 
-Le code de ChessPlus n'est publié sous aucune licence : tous droits réservés.
+## Licence
+
+Le code de ChessPlus est publié sous licence **GNU General Public License, version 3** (fichier
+[LICENSE](LICENSE)) : tu peux l'utiliser, le modifier et le redistribuer, à condition de publier tes
+modifications sous la même licence. Ce choix permet d'embarquer le moteur Stockfish (GPLv3) dans
+l'application ; les ressources tierces ci-dessus gardent leur propre licence, toutes compatibles.
