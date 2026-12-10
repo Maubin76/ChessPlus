@@ -1,5 +1,7 @@
 package com.chessplus.analysis.review
 
+import com.chessplus.analysis.game.Game
+
 /**
  * Ouverture nommée.
  *
@@ -32,6 +34,19 @@ class OpeningBook(private val positions: Map<String, Opening?>) {
 	/** Nombre de positions connues. */
 	val size: Int
 		get() = positions.size
+
+	/**
+	 * Retourne les positions de la théorie dont une analyse légère suffit : celles qui précèdent la
+	 * dernière position atteinte par un coup théorique (les coups théoriques de tête de partie, comme
+	 * dans [GameReviewer]). La dernière est exclue : elle sert à juger le premier coup hors théorie.
+	 *
+	 * @param inGame partie.
+	 * @return les positions (nombre de demi-coups joués), de 0 au nombre de coups théoriques - 1.
+	 */
+	fun lightPositions(inGame: Game): Set<Int> {
+		val vBookMoves = inGame.moves.takeWhile { contains(it.fenAfter) }.size
+		return (0 until vBookMoves).toSet()
+	}
 
 	/**
 	 * Indique si une position fait partie de la théorie.

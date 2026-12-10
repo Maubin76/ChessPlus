@@ -55,4 +55,18 @@ class OpeningBookTest {
 		assertFalse(kBook.contains(fen("e2e4", "e7e5", "e1e2", "e8e7", "e2e1", "e7e8", "e1e2")))
 		assertNull(kBook.opening(fen("a2a3", "h7h6", "h2h3", "a7a6", "b2b3", "g7g6", "g2g3", "b7b6")))
 	}
+
+	/**
+	 * Positions légères : celles qui précèdent la dernière position théorique de tête de partie.
+	 */
+	@Test
+	fun lightPositions() {
+		// 1. e4 c5 2. c3 : théorie ; 2... a5 : hors théorie (et la suite ne compte plus).
+		val vMoves = GameReplay.replay(kStandardFen, listOf("e2e4", "c7c5", "c2c3", "a7a5", "d2d4"))
+		val vGame = com.chessplus.analysis.game.Game(1, "", com.chessplus.analysis.game.Player("A", null, null), com.chessplus.analysis.game.Player("B", null, null), "*", null, null, null, null, kStandardFen, vMoves)
+		assertEquals(setOf(0, 1, 2), kBook.lightPositions(vGame))
+		val vOffBook = GameReplay.replay(kStandardFen, listOf("a2a3", "h7h6", "h2h3", "a7a6", "b2b3", "g7g6", "g2g3", "b7b6"))
+		assertTrue(kBook.lightPositions(vGame.copy(moves = vOffBook)).size < vOffBook.size)
+	}
 }
+

@@ -36,6 +36,12 @@ class GameAnalyzer(private val engine: Engine) {
 
 		/** Lignes par position : la meilleure et la suivante, pour repérer les coups uniques. */
 		const val kDefaultLineCount = 2
+
+		/** Profondeur de la passe rapide de l'analyse en deux passes. */
+		const val kQuickDepth = 12
+
+		/** Durée maximale par position de la passe rapide (millisecondes). */
+		const val kQuickMaxTimeMs = 200L
 	}
 
 	/**
@@ -49,15 +55,77 @@ class GameAnalyzer(private val engine: Engine) {
 	 */
 	fun analyze(inGame: Game, inDepth: Int = kDefaultDepth, inLineCount: Int = kDefaultLineCount, inMaxTimeMs: Long? = kDefaultMaxTimeMs): Flow<PositionAnalysis> = flow {
 		engine.newGame()
-		val vMoves = inGame.moves.map { it.uci }
-		for (vPly in 0..vMoves.size) {
-			val vResult = engine.analyze(inGame.initialFen, vMoves.subList(0, vPly), inDepth, inLineCount, inMaxTimeMs)
-			val vFen = if (vPly == 0) inGame.initialFen else inGame.moves[vPly - 1].fenAfter
-			// Le moteur évalue pour le camp au trait : ramené au point de vue des blancs.
-			val vWhiteToMove = vFen.split(' ').getOrNull(1) != "b"
-			val vLines = vResult.lines.map { if (vWhiteToMove) it else it.copy(score = it.score.flip()) }
-			val vScore = vLines.firstOrNull()?.score ?: throw EngineException("Aucune évaluation pour le demi-coup $vPly")
-			emit(PositionAnalysis(vPly, vScore, vResult.bestMove, vLines))
+		for (vPly in 0..inGame.moves.size) {
+			emit(analyzePosition(inGame, vPly, inDepth, inLineCount, inMaxTimeMs))
 		}
 	}
+
+	/**
+	 * Analyse en deux passes, pour montrer vite un bilan provisoire : une passe rapide sur toutes les
+	 * positions ([kQuickDepth], au plus [kQuickMaxTimeMs] par position), puis une passe normale qui
+	 * affine chaque position, sauf celles de [inSkipRefine] (positions de la théorie, dont l'analyse
+	 * rapide suffit). La mémoire du moteur est gardée d'une passe à l'autre.
+	 *
+	 * @param inGame partie à analyser.
+	 * @param inDepth profondeur maximale de la passe normale.
+	 * @param inMaxTimeMs durée maximale par position de la passe normale (millisecondes), ou null.
+	 * @param inSkipRefine positions (nombre de demi-coups joués) que la passe normale n'analyse pas ;
+	 *   lu au début de la passe normale (le livre d'ouvertures peut se charger pendant la passe rapide).
+	 * @param inLineCount nombre de lignes de jeu par position.
+	 * @return les analyses, émises au fur et à mesure : d'abord une par position (passe rapide), puis
+	 *   celles qui remplacent les analyses rapides (passe normale).
+	 */
+	fun analyzeInTwoPasses(
+		inGame: Game,
+		inDepth: Int,
+		inMaxTimeMs: Long?,
+		inSkipRefine: suspend () -> Set<Int>,
+		inLineCount: Int = kDefaultLineCount,
+	): Flow<AnalysisUpdate> = flow {
+		engine.newGame()
+		for (vPly in 0..inGame.moves.size) {
+			emit(AnalysisUpdate(AnalysisPass.Quick, analyzePosition(inGame, vPly, kQuickDepth, inLineCount, kQuickMaxTimeMs)))
+		}
+		val vSkip = inSkipRefine()
+		for (vPly in 0..inGame.moves.size) {
+			if (vPly !in vSkip) {
+				emit(AnalysisUpdate(AnalysisPass.Refine, analyzePosition(inGame, vPly, inDepth, inLineCount, inMaxTimeMs)))
+			}
+		}
+	}
+
+	/**
+	 * Analyse la position obtenue après [inPly] demi-coups ; évaluations ramenées au point de vue des blancs.
+	 *
+	 * @throws EngineException si le moteur ne donne aucune évaluation.
+	 */
+	private suspend fun analyzePosition(inGame: Game, inPly: Int, inDepth: Int, inLineCount: Int, inMaxTimeMs: Long?): PositionAnalysis {
+		val vMoves = inGame.moves.subList(0, inPly).map { it.uci }
+		val vResult = engine.analyze(inGame.initialFen, vMoves, inDepth, inLineCount, inMaxTimeMs)
+		val vFen = if (inPly == 0) inGame.initialFen else inGame.moves[inPly - 1].fenAfter
+		// Le moteur évalue pour le camp au trait : ramené au point de vue des blancs.
+		val vWhiteToMove = vFen.split(' ').getOrNull(1) != "b"
+		val vLines = vResult.lines.map { if (vWhiteToMove) it else it.copy(score = it.score.flip()) }
+		val vScore = vLines.firstOrNull()?.score ?: throw EngineException("Aucune évaluation pour le demi-coup $inPly")
+		return PositionAnalysis(inPly, vScore, vResult.bestMove, vLines)
+	}
 }
+
+/**
+ * Passe d'une analyse en deux temps.
+ */
+enum class AnalysisPass {
+	/** Passe rapide : bilan provisoire. */
+	Quick,
+
+	/** Passe normale : analyse définitive d'une position. */
+	Refine,
+}
+
+/**
+ * Analyse d'une position émise par [GameAnalyzer.analyzeInTwoPasses].
+ *
+ * @property pass passe qui l'a produite.
+ * @property position analyse de la position.
+ */
+data class AnalysisUpdate(val pass: AnalysisPass, val position: PositionAnalysis)

@@ -64,8 +64,10 @@
 	<string name="analysis_flip">Retourner l’échiquier</string>
 	<string name="analysis_loading">Chargement de la partie…</string>
 	<string name="analysis_review">Bilan</string>
+	<string name="analysis_review_provisional">Bilan provisoire</string>
 	<string name="analysis_moves">Coups</string>
-	<string name="analysis_running">Analyse en cours</string>
+	<string name="analysis_running">Analyse rapide</string>
+	<string name="analysis_refining">Affinage de l’analyse</string>
 	<string name="analysis_analyze">Analyser la partie</string>
 	<string name="analysis_reanalyze">Relancer l’analyse</string>
 	<string name="analysis_engine_unavailable">Stockfish n’est pas disponible sur cet appareil (processeur ARM 64 bits requis).</string>

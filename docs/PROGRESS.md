@@ -58,6 +58,13 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Captures : écran de jeu « Mes erreurs » (clair, sombre, examen par le moteur, fin de session, grande police), « Réessayer tes erreurs » dans l'analyse, accueil.
 - Option laissée pour plus tard (plan) : verser aussi dans la Révision les erreurs ratées.
 
+Vitesse de l'analyse (demandée par Mathieu le 2026-12-10, solutions 1 et 2 retenues, partition entre plusieurs moteurs écartée) :
+- `GameAnalyzer.analyzeInTwoPasses` : passe rapide (profondeur 12, 0,2 s au plus par position) sur toutes les positions, puis passe normale sans les positions légères ; mémoire du moteur gardée entre les deux passes.
+- `OpeningBook.lightPositions` : positions de la théorie dont l'analyse rapide suffit (toutes sauf la dernière atteinte par un coup théorique, qui sert à juger le premier coup hors théorie).
+- Écran d'analyse : bilan provisoire après la passe rapide, recalculé toutes les 8 positions affinées ; progression « Analyse rapide » puis « Affinage de l'analyse » ; enregistrement à la fin de l'affinage.
+- Mesure sur les 50 parties de calibrage (Stockfish natif) : 5,8 % (joueurs forts) et 8,8 % (vers 1200) des positions sont légères ; écart moyen avec Chess.com 3,66 → 3,66 et 6,07 → 6,09. La passe rapide coûte environ 50 ms par position sur PC : la durée totale reste proche de l'analyse en une passe (les positions légères compensent à peu près la passe rapide), mais le premier bilan arrive en quelques secondes au lieu d'une minute et demie.
+- Tests : `GameAnalyzerTest.twoPasses`, `OpeningBookTest.lightPositions` ; capture de l'affinage.
+
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 
 ## Fait

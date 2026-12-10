@@ -9,15 +9,18 @@ import com.chessplus.analysis.chesscom.ChessComException
 import com.chessplus.analysis.engine.Engine
 import com.chessplus.analysis.engine.EngineException
 import com.chessplus.analysis.game.Game
+import com.chessplus.analysis.review.AnalysisPass
 import com.chessplus.analysis.review.GameAnalyzer
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.GameReviewer
+import com.chessplus.analysis.review.OpeningBook
 import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.AppContainer
 import com.chessplus.core.chesscom.GameKind
 import com.chessplus.core.chesscom.GameReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +50,10 @@ enum class EngineError {
  * @property review bilan de la partie une fois l'analyse terminée, ou null.
  * @property selectedPly position affichée : nombre de demi-coups joués (0 : position de départ).
  * @property flipped vrai si l'échiquier est vu du côté des noirs.
+ * @property pass passe de l'analyse en cours (rapide, puis affinage), ou null.
+ * @property refined positions déjà affinées par la passe normale.
+ * @property refineTotal positions à affiner (hors positions de la théorie), connu après la passe rapide.
+ * @property provisional vrai tant que le bilan vient de la passe rapide (affinage en cours ou interrompu).
  * @property username pseudo Chess.com des réglages (camp du joueur pour « Réessayer tes erreurs »).
  * @property solved coups fautifs de la partie déjà retrouvés dans le mode « Mes erreurs ».
  */
@@ -59,6 +66,10 @@ data class AnalysisUiState(
 	val review: GameReview? = null,
 	val selectedPly: Int = 0,
 	val flipped: Boolean = false,
+	val pass: AnalysisPass? = null,
+	val refined: Int = 0,
+	val refineTotal: Int = 0,
+	val provisional: Boolean = false,
 	val username: String = "",
 	val solved: Set<Int> = emptySet(),
 ) {
@@ -131,32 +142,66 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	/**
-	 * Analyse la partie ouverte avec la vitesse des réglages, puis l'enregistre avec son bilan.
+	 * Analyse la partie ouverte en deux passes : une passe rapide, qui donne un bilan provisoire, puis la
+	 * passe normale (vitesse des réglages), qui affine chaque position hors de la théorie et met le bilan à
+	 * jour régulièrement ; la partie est enregistrée une fois l'affinage terminé.
 	 */
 	fun analyze() {
 		val vGame = mutableState.value.game ?: return
 		job?.cancel()
-		mutableState.update { it.copy(analyzing = true, analysis = emptyList(), review = null, engineError = null) }
-		// Livre d'ouvertures chargé pendant l'analyse, pour être prêt au moment du bilan.
-		viewModelScope.launch { container.openingBook() }
+		mutableState.update {
+			it.copy(analyzing = true, analysis = emptyList(), review = null, engineError = null, pass = AnalysisPass.Quick, refined = 0, refineTotal = 0, provisional = false)
+		}
+		// Livre d'ouvertures chargé pendant la passe rapide : il désigne les positions à ne pas affiner.
+		val vBook = viewModelScope.async { container.openingBook() }
 		val vSpeed = container.settingsStore.settings.value.analysisSpeed
+		val vCount = vGame.moves.size + 1
 		job = viewModelScope.launch {
 			try {
 				val vEngine = engine ?: container.startEngine().also { engine = it }
-				GameAnalyzer(vEngine).analyze(vGame, vSpeed.depth, GameAnalyzer.kDefaultLineCount, vSpeed.maxTimeMs).collect { vPosition ->
-					mutableState.update { it.copy(analysis = it.analysis + vPosition) }
+				var vSinceReview = 0
+				val vSkip: suspend () -> Set<Int> = {
+					vBook.await().lightPositions(vGame).also { vLight -> mutableState.update { it.copy(refineTotal = vCount - vLight.size) } }
+				}
+				GameAnalyzer(vEngine).analyzeInTwoPasses(vGame, vSpeed.depth, vSpeed.maxTimeMs, vSkip).collect { vUpdate ->
+					when (vUpdate.pass) {
+						AnalysisPass.Quick -> {
+							mutableState.update { it.copy(analysis = it.analysis + vUpdate.position) }
+							if (mutableState.value.analysis.size == vCount) {
+								val vReview = review(vGame, mutableState.value.analysis, vBook.await())
+								mutableState.update { it.copy(review = vReview, provisional = true, pass = AnalysisPass.Refine) }
+							}
+						}
+						AnalysisPass.Refine -> {
+							mutableState.update { vState ->
+								vState.copy(analysis = vState.analysis.toMutableList().also { it[vUpdate.position.ply] = vUpdate.position }, refined = vState.refined + 1)
+							}
+							vSinceReview++
+							if (vSinceReview >= kReviewEvery) {
+								vSinceReview = 0
+								val vReview = review(vGame, mutableState.value.analysis, vBook.await())
+								mutableState.update { it.copy(review = vReview) }
+							}
+						}
+					}
 				}
 				val vAnalysis = mutableState.value.analysis
-				val vReview = withContext(Dispatchers.Default) { GameReviewer(container.openingBook()).review(vGame, vAnalysis) }
-				mutableState.update { it.copy(analyzing = false, review = vReview) }
+				val vReview = review(vGame, vAnalysis, vBook.await())
+				mutableState.update { it.copy(analyzing = false, review = vReview, pass = null, provisional = false) }
 				container.analysisRepository().save(vGame, vAnalysis, vReview, System.currentTimeMillis())
 			} catch (_: EngineException) {
-				mutableState.update { it.copy(analyzing = false, engineError = if (container.engineAvailable()) EngineError.Failed else EngineError.Unavailable) }
+				mutableState.update { it.copy(analyzing = false, pass = null, engineError = if (container.engineAvailable()) EngineError.Failed else EngineError.Unavailable) }
 				engine?.close()
 				engine = null
 			}
 		}
 	}
+
+	/**
+	 * Établit le bilan d'une analyse complète, hors du fil principal.
+	 */
+	private suspend fun review(inGame: Game, inAnalysis: List<PositionAnalysis>, inBook: OpeningBook): GameReview =
+		withContext(Dispatchers.Default) { GameReviewer(inBook).review(inGame, inAnalysis) }
 
 	/**
 	 * Affiche une position de la partie (nombre de demi-coups joués, ramené entre 0 et le nombre de coups).
@@ -190,6 +235,9 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	companion object {
+		/** Positions affinées entre deux mises à jour du bilan provisoire. */
+		private const val kReviewEvery = 8
+
 		/**
 		 * Retourne la fabrique du ViewModel.
 		 */

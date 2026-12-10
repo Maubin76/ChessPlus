@@ -24,6 +24,9 @@ class GameAnalyzerTest {
 		/** Coups joués de chaque position demandée. */
 		val requests = mutableListOf<List<String>>()
 
+		/** Profondeur de chaque demande. */
+		val depths = mutableListOf<Int>()
+
 		/** Nombre d'appels à [newGame]. */
 		var newGames = 0
 
@@ -33,6 +36,7 @@ class GameAnalyzerTest {
 
 		override suspend fun analyze(inStartFen: String, inMoves: List<String>, inDepth: Int, inLineCount: Int, inMaxTimeMs: Long?): EngineResult {
 			requests.add(inMoves.toList())
+			depths.add(inDepth)
 			return EngineResult(listOf(EngineLine(1, inDepth, Score.Centipawns(50), listOf("a2a3"))), "a2a3")
 		}
 
@@ -53,5 +57,22 @@ class GameAnalyzerTest {
 		assertEquals(listOf(0, 1, 2, 3), vAnalysis.map { it.ply })
 		// Blancs au trait aux demi-coups 0 et 2 : +0.50 ; noirs au trait aux demi-coups 1 et 3 : -0.50.
 		assertEquals(listOf(50, -50, 50, -50), vAnalysis.map { (it.score as Score.Centipawns).value })
+	}
+
+	/**
+	 * Deux passes : toutes les positions en rapide, puis la passe normale sauf les positions légères ;
+	 * une seule nouvelle partie pour le moteur.
+	 */
+	@Test
+	fun twoPasses() = runBlocking {
+		val vMoves = GameReplay.replay(kStandardFen, listOf("e2e4", "e7e5", "g1f3"))
+		val vGame = Game(1, "", Player("A", null, null), Player("B", null, null), "*", null, null, null, null, kStandardFen, vMoves)
+		val vEngine = FakeEngine()
+		val vUpdates = GameAnalyzer(vEngine).analyzeInTwoPasses(vGame, 20, 1000, { setOf(0, 1) }).toList()
+		assertEquals(1, vEngine.newGames)
+		assertEquals(List(4) { AnalysisPass.Quick } + List(2) { AnalysisPass.Refine }, vUpdates.map { it.pass })
+		assertEquals(listOf(0, 1, 2, 3, 2, 3), vUpdates.map { it.position.ply })
+		assertEquals(List(4) { GameAnalyzer.kQuickDepth } + listOf(20, 20), vEngine.depths)
+		assertEquals(listOf(50, -50), vUpdates.drop(4).map { (it.position.score as Score.Centipawns).value })
 	}
 }

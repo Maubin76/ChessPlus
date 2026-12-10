@@ -147,6 +147,21 @@ fun AnalysisRunningShot() = ChessPlusTheme(inDarkTheme = false) {
 	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis.take(12), analyzing = true, selectedPly = 4), true, kAnalysisActions)
 }
 
+/** Affinage en cours : bilan provisoire de la passe rapide, progression de la passe normale. */
+@PreviewTest
+@Preview(name = "Sombre", device = kDevice, showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)
+@Composable
+fun AnalysisRefiningShot() = ChessPlusTheme(inDarkTheme = true) {
+	AnalysisContent(
+		AnalysisUiState(
+			kOpera, analysis = kOperaAnalysis, review = kOperaReview, analyzing = true, selectedPly = 0,
+			pass = com.chessplus.analysis.review.AnalysisPass.Refine, refined = 9, refineTotal = 30, provisional = true,
+		),
+		true,
+		kAnalysisActions,
+	)
+}
+
 /** Analyse en grande police. */
 @PreviewTest
 @Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)

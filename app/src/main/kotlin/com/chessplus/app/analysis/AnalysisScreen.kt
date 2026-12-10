@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.game.Player
 import com.chessplus.analysis.retry.Retry
+import com.chessplus.analysis.review.AnalysisPass
 import com.chessplus.analysis.review.MoveClass
 import com.chessplus.analysis.review.MoveComments
 import com.chessplus.analysis.review.WinChances
@@ -284,7 +285,7 @@ private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: Analys
 		if (vReview != null) {
 			item(key = "review") {
 				Column(Modifier.padding(top = ChessPlusTheme.spacing.space2)) {
-					Section(stringResource(R.string.analysis_review)) {
+					Section(stringResource(if (inState.provisional) R.string.analysis_review_provisional else R.string.analysis_review)) {
 						vReview.opening?.let { vOpening ->
 							Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
 								Tag(vOpening.eco)
@@ -338,11 +339,15 @@ private fun BottomBar(inGame: Game, inState: AnalysisUiState, inActions: Analysi
 		val vError = inState.engineError
 		when {
 			inState.analyzing -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+				// Passe rapide (positions analysées), puis affinage (positions affinées hors théorie).
+				val vRefining = inState.pass == AnalysisPass.Refine
+				val vDone = if (vRefining) inState.refined else inState.analysis.size
+				val vTotal = if (vRefining) inState.refineTotal else inState.positionCount
 				Row(verticalAlignment = Alignment.CenterVertically) {
-					Text(stringResource(R.string.analysis_running), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, modifier = Modifier.weight(1f))
-					Text("${inState.analysis.size}/${inState.positionCount}", style = ChessPlusTheme.typography.movesSmall, color = vColors.ink)
+					Text(stringResource(if (vRefining) R.string.analysis_refining else R.string.analysis_running), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, modifier = Modifier.weight(1f))
+					Text("$vDone/$vTotal", style = ChessPlusTheme.typography.movesSmall, color = vColors.ink)
 				}
-				ProgressBar(if (inState.positionCount == 0) 0f else inState.analysis.size.toFloat() / inState.positionCount)
+				ProgressBar(if (vTotal == 0) 0f else vDone.toFloat() / vTotal)
 			}
 			vError != null -> Column(verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
 				Text(
