@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.BatteryManager
 import com.chessplus.analysis.chesscom.ArchiveGame
 import com.chessplus.analysis.chesscom.ChessComException
 import com.chessplus.app.AppContainer
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.first
  * chaque jour à l'heure choisie le service d'analyse, qui télécharge les parties Chess.com des
  * dernières 24 heures et les confie à la file, sans bruit. Une alarme exacte est nécessaire : c'est
  * l'une des rares occasions où Android laisse démarrer un service au premier plan depuis l'arrière-plan.
+ * Sous le seuil de batterie des réglages, la nuit est sautée, sauf si le téléphone est en charge.
  */
 object AutoAnalysis {
 	/** Heure par défaut : 3 h du matin, en minutes depuis minuit. */
@@ -25,6 +27,12 @@ object AutoAnalysis {
 
 	/** Profondeur de la recherche : parties terminées dans les dernières 24 heures. */
 	const val kWindowMs = 24L * 60 * 60 * 1000
+
+	/** Seuils de batterie proposés, en pourcentage (0 : aucun seuil). */
+	val kBatteryOptions = listOf(0, 20, 30, 50, 70)
+
+	/** Seuil de batterie par défaut, en pourcentage. */
+	const val kDefaultMinBattery = 30
 
 	/** Code de la demande d'alarme (celle du rappel de l'objectif utilise 1). */
 	private const val kRequestCode = 2
@@ -41,6 +49,21 @@ object AutoAnalysis {
 	 * Indique si l'analyse automatique doit tourner selon les réglages (activée, pseudo connu).
 	 */
 	fun isEnabled(inSettings: Settings): Boolean = inSettings.autoAnalysis && inSettings.chessComUsername.isNotBlank()
+
+	/**
+	 * Indique si la batterie permet l'analyse : téléphone en charge, ou niveau [inLevel] (pourcentage,
+	 * négatif s'il est inconnu) au moins égal au seuil [inThreshold].
+	 */
+	fun batteryAllows(inLevel: Int, inCharging: Boolean, inThreshold: Int): Boolean = inCharging || inLevel < 0 || inLevel >= inThreshold
+
+	/**
+	 * Indique si la batterie du téléphone permet l'analyse selon le seuil des réglages.
+	 */
+	fun batteryAllowsNow(inContext: Context, inSettings: Settings): Boolean {
+		val vBattery = inContext.getSystemService(BatteryManager::class.java)
+		val vLevel = vBattery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+		return batteryAllows(if (vLevel == Int.MIN_VALUE) -1 else vLevel, vBattery.isCharging, inSettings.autoAnalysisMinBattery)
+	}
 
 	/**
 	 * Programme la prochaine analyse selon les réglages, ou l'annule si elle est désactivée ou si
@@ -101,15 +124,15 @@ object AutoAnalysis {
 
 /**
  * Déclenchement de l'analyse automatique : démarre le service d'analyse (permis depuis une alarme
- * exacte), puis programme l'alarme du lendemain.
+ * exacte) si la batterie le permet, puis programme l'alarme du lendemain.
  */
 class AutoAnalysisReceiver : BroadcastReceiver() {
 	/**
-	 * Démarre le service si l'analyse automatique est toujours activée.
+	 * Démarre le service si l'analyse automatique est toujours activée et si la batterie le permet.
 	 */
 	override fun onReceive(inContext: Context, inIntent: Intent) {
 		val vSettings = (inContext.applicationContext as ChessPlusApplication).container.settingsStore.settings.value
-		if (AutoAnalysis.isEnabled(vSettings)) {
+		if (AutoAnalysis.isEnabled(vSettings) && AutoAnalysis.batteryAllowsNow(inContext, vSettings)) {
 			// Refus possible malgré l'alarme exacte (restrictions du constructeur) : la nuit est alors sautée.
 			runCatching { AnalysisService.startAuto(inContext) }
 		}

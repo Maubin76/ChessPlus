@@ -5,6 +5,8 @@ import com.chessplus.analysis.game.Player
 import com.chessplus.core.rules.kStandardFen
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Tests du choix des parties de l'analyse automatique.
@@ -27,6 +29,18 @@ class AutoAnalysisTest {
 		val vGames = listOf(game(1, 1.0), game(2, 23.5), game(3, 24.5), game(4, 5.0), game(5, 2.0), game(6, 30.0))
 		val vSelected = AutoAnalysis.selectGames(vGames, setOf(4L), { it == 5L }, kNow)
 		assertEquals(listOf(2L, 1L), vSelected.map { it.id })
+	}
+
+	/**
+	 * Sous le seuil, l'analyse est sautée, sauf en charge ; sans seuil ou niveau inconnu, elle part.
+	 */
+	@Test
+	fun batteryThreshold() {
+		assertTrue(AutoAnalysis.batteryAllows(30, false, 30))
+		assertFalse(AutoAnalysis.batteryAllows(29, false, 30))
+		assertTrue(AutoAnalysis.batteryAllows(10, true, 30))
+		assertTrue(AutoAnalysis.batteryAllows(5, false, 0))
+		assertTrue(AutoAnalysis.batteryAllows(-1, false, 70))
 	}
 
 	/**

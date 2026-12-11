@@ -84,6 +84,7 @@ import com.chessplus.app.ui.components.SurfaceCard
 import com.chessplus.app.ui.components.ToggleRow
 import com.chessplus.app.ui.components.formatRating
 import com.chessplus.app.ui.components.kIconSize
+import com.chessplus.app.ui.components.kThinSpace
 import com.chessplus.app.ui.theme.BoardTheme
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.app.ui.theme.kLocalDarkTheme
@@ -146,6 +147,9 @@ private enum class SettingsDialog {
 
 	/** Heure de l'analyse automatique. */
 	AutoAnalysisTime,
+
+	/** Batterie minimale de l'analyse automatique. */
+	AutoAnalysisBattery,
 }
 
 /**
@@ -396,6 +400,14 @@ fun SettingsContent(
 				)
 				if (inSettings.autoAnalysis && vHasUsername) {
 					vRows.add { LinkRow(stringResource(R.string.set_auto_analysis_time), DailyGoal.formatTime(inSettings.autoAnalysisMinutes), { vDialog = SettingsDialog.AutoAnalysisTime }) }
+					vRows.add {
+						LinkRow(
+							stringResource(R.string.set_auto_battery),
+							batteryText(inSettings.autoAnalysisMinBattery),
+							{ vDialog = SettingsDialog.AutoAnalysisBattery },
+							stringResource(R.string.set_auto_battery_detail),
+						)
+					}
 					if (!inAlarmsAllowed) {
 						vRows.add { LinkRow(stringResource(R.string.set_auto_analysis_allow), null, inOnAllowAlarms, stringResource(R.string.set_auto_analysis_allow_detail)) }
 					}
@@ -459,7 +471,16 @@ fun SettingsContent(
 	when (vDialog) {
 		SettingsDialog.Pieces -> PiecesDialog(inSettings.pieceStyle, { inStyle -> inOnUpdate { it.copy(pieceStyle = inStyle) } }) { vDialog = null }
 		SettingsDialog.Base -> InfoDialog(stringResource(R.string.set_base_dialog_title), baseDialogText(inBaseInfo), inOnDismiss = { vDialog = null })
-		SettingsDialog.Goal -> GoalDialog(inSettings.dailyGoal, { inGoal -> inOnUpdate { it.copy(dailyGoal = inGoal) } }) { vDialog = null }
+		SettingsDialog.Goal ->
+			ChoiceDialog(
+				stringResource(R.string.set_goal), stringResource(R.string.set_goal_detail), DailyGoal.kGoalOptions, inSettings.dailyGoal,
+				{ pluralStringResource(R.plurals.set_goal_option, it, it) }, { inGoal -> inOnUpdate { it.copy(dailyGoal = inGoal) } },
+			) { vDialog = null }
+		SettingsDialog.AutoAnalysisBattery ->
+			ChoiceDialog(
+				stringResource(R.string.set_auto_battery), stringResource(R.string.set_auto_battery_detail), AutoAnalysis.kBatteryOptions,
+				inSettings.autoAnalysisMinBattery, { batteryText(it) }, { inLevel -> inOnUpdate { it.copy(autoAnalysisMinBattery = inLevel) } },
+			) { vDialog = null }
 		SettingsDialog.ChessComUsername -> UsernameDialog(inSettings.chessComUsername, { inName -> inOnUpdate { it.copy(chessComUsername = inName.trim()) } }) { vDialog = null }
 		SettingsDialog.ReminderTime -> TimeDialog(stringResource(R.string.set_reminder_time), inSettings.reminderMinutes, { inMinutes -> inOnUpdate { it.copy(reminderMinutes = inMinutes) } }) { vDialog = null }
 		SettingsDialog.AutoAnalysisTime ->
@@ -572,25 +593,34 @@ private fun InfoDialog(inTitle: String, inText: String, inOnDismiss: () -> Unit,
 }
 
 /**
- * Choix de l'objectif quotidien : liste des objectifs proposés, le choix actif en `accentSoft`.
+ * Choix dans une liste de valeurs (objectif quotidien, batterie minimale) : titre [inTitle], explication
+ * [inDetail], valeurs [inOptions] affichées par [inLabel], le choix actif en `accentSoft`.
  */
 @Composable
-private fun GoalDialog(inGoal: Int, inOnChoose: (Int) -> Unit, inOnDismiss: () -> Unit) {
+private fun ChoiceDialog(
+	inTitle: String,
+	inDetail: String,
+	inOptions: List<Int>,
+	inSelected: Int,
+	inLabel: @Composable (Int) -> String,
+	inOnChoose: (Int) -> Unit,
+	inOnDismiss: () -> Unit,
+) {
 	val vColors = ChessPlusTheme.colors
 	Dialog(onDismissRequest = inOnDismiss) {
 		SurfaceCard {
-			Text(stringResource(R.string.set_goal), style = ChessPlusTheme.typography.heading, color = vColors.ink)
-			Text(stringResource(R.string.set_goal_detail), style = ChessPlusTheme.typography.small, color = vColors.inkMuted)
+			Text(inTitle, style = ChessPlusTheme.typography.heading, color = vColors.ink)
+			Text(inDetail, style = ChessPlusTheme.typography.small, color = vColors.inkMuted)
 			Spacer(Modifier.height(ChessPlusTheme.spacing.space3))
 			ListGroup(
-				inRows = DailyGoal.kGoalOptions.map { vOption ->
+				inRows = inOptions.map { vOption ->
 					{
-						val vOn = vOption == inGoal
+						val vOn = vOption == inSelected
 						ListRow(Modifier.background(if (vOn) vColors.accentSoft else vColors.surfaceRaised), inOnClick = {
 							inOnChoose(vOption)
 							inOnDismiss()
 						}) {
-							Text(pluralStringResource(R.plurals.set_goal_option, vOption, vOption), style = ChessPlusTheme.typography.body, color = if (vOn) vColors.accent else vColors.ink, modifier = Modifier.weight(1f))
+							Text(inLabel(vOption), style = ChessPlusTheme.typography.body, color = if (vOn) vColors.accent else vColors.ink, modifier = Modifier.weight(1f))
 							if (vOn) {
 								Icon(painterResource(R.drawable.ic_ln_check), contentDescription = null, tint = vColors.accent, modifier = Modifier.size(kIconSize))
 							}
@@ -601,6 +631,12 @@ private fun GoalDialog(inGoal: Int, inOnChoose: (Int) -> Unit, inOnDismiss: () -
 		}
 	}
 }
+
+/**
+ * Seuil de batterie affiché : « Aucune » pour 0, sinon le pourcentage (espace fine insécable).
+ */
+@Composable
+private fun batteryText(inLevel: Int): String = if (inLevel == 0) stringResource(R.string.set_auto_battery_none) else "$inLevel$kThinSpace%"
 
 /**
  * Choix d'une heure (rappel, analyse automatique) : titre [inTitle], sélecteur d'heure Material sur 24 heures,

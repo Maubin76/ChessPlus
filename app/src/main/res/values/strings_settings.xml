@@ -53,6 +53,9 @@
 	<string name="set_auto_analysis_detail">Chaque nuit, tes parties des dernières 24 h sont analysées en arrière-plan.</string>
 	<string name="set_auto_analysis_need_username">Indique d’abord ton pseudo Chess.com.</string>
 	<string name="set_auto_analysis_time">Heure de l’analyse</string>
+	<string name="set_auto_battery">Batterie minimale</string>
+	<string name="set_auto_battery_detail">En dessous, l’analyse de la nuit est sautée, sauf si le téléphone est en charge.</string>
+	<string name="set_auto_battery_none">Aucune</string>
 	<string name="set_auto_analysis_allow">Autoriser l’analyse à heure fixe</string>
 	<string name="set_auto_analysis_allow_detail">Android demande ton accord : active « Alarmes et rappels » pour ChessPlus.</string>
 	<string name="set_speed_fast">Rapide</string>

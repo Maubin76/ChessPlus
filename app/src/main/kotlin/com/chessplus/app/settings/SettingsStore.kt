@@ -54,6 +54,7 @@ enum class PuzzleDifficulty(val offset: Int) {
  * @property analysisSpeed vitesse de l'analyse des parties.
  * @property autoAnalysis analyse automatique, chaque nuit, des parties Chess.com des dernières 24 heures.
  * @property autoAnalysisMinutes heure de l'analyse automatique, en minutes depuis minuit.
+ * @property autoAnalysisMinBattery batterie minimale (pourcentage, 0 : aucun seuil) pour lancer l'analyse automatique hors charge.
  */
 data class Settings(
 	val themeMode: ThemeMode = ThemeMode.System,
@@ -72,6 +73,7 @@ data class Settings(
 	val analysisSpeed: AnalysisSpeed = AnalysisSpeed.Normal,
 	val autoAnalysis: Boolean = false,
 	val autoAnalysisMinutes: Int = AutoAnalysis.kDefaultMinutes,
+	val autoAnalysisMinBattery: Int = AutoAnalysis.kDefaultMinBattery,
 )
 
 /**
@@ -111,6 +113,7 @@ class SettingsStore(context: Context) {
 			.putString(kAnalysisSpeedKey, vNew.analysisSpeed.name)
 			.putBoolean(kAutoAnalysisKey, vNew.autoAnalysis)
 			.putInt(kAutoAnalysisMinutesKey, vNew.autoAnalysisMinutes)
+			.putInt(kAutoAnalysisBatteryKey, vNew.autoAnalysisMinBattery)
 			.apply()
 		mutableSettings.value = vNew
 	}
@@ -137,6 +140,7 @@ class SettingsStore(context: Context) {
 			analysisSpeed = runCatching { AnalysisSpeed.valueOf(preferences.getString(kAnalysisSpeedKey, null) ?: "") }.getOrDefault(vDefaults.analysisSpeed),
 			autoAnalysis = preferences.getBoolean(kAutoAnalysisKey, vDefaults.autoAnalysis),
 			autoAnalysisMinutes = preferences.getInt(kAutoAnalysisMinutesKey, vDefaults.autoAnalysisMinutes),
+			autoAnalysisMinBattery = preferences.getInt(kAutoAnalysisBatteryKey, vDefaults.autoAnalysisMinBattery),
 		)
 	}
 
@@ -191,5 +195,8 @@ class SettingsStore(context: Context) {
 
 		/** Clé de l'heure de l'analyse automatique. */
 		private const val kAutoAnalysisMinutesKey = "autoAnalysisMinutes"
+
+		/** Clé de la batterie minimale de l'analyse automatique. */
+		private const val kAutoAnalysisBatteryKey = "autoAnalysisMinBattery"
 	}
 }

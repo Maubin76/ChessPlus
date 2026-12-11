@@ -80,6 +80,7 @@ Analyse automatique de la nuit (demandée par Mathieu le 2026-12-11 ; autorisati
 - `AnalysisService` : recherche des parties avant le suivi de la file, verrou de réveil (`WAKE_LOCK`, aussi utile à l'analyse en arrière-plan écran éteint), canal discret « Analyse de la nuit ».
 - `AnalysisQueue` : parties ajoutées sans bruit (`inQuiet`), série annoncée sans bruit si elle n'en contient pas d'autres.
 - Tests : `AutoAnalysisTest`, `AnalysisQueueTest.quietBatch` ; captures des réglages (analyse automatique activée, autorisation manquante).
+- Batterie minimale (demandée par Mathieu le 2026-12-11) : réglage `autoAnalysisMinBattery` (Aucune, 20, 30, 50, 70 %, 30 % par défaut), vérifié au déclenchement de l'alarme (`AutoAnalysis.batteryAllows` : en charge, ou niveau au moins égal au seuil) ; dialogue de choix commun avec l'objectif quotidien (`ChoiceDialog`) ; test `AutoAnalysisTest.batteryThreshold`.
 - À vérifier sur le S24 à l'étape 6 : autorisation « Alarmes et rappels », analyse lancée à l'heure choisie écran éteint, notification discrète au réveil.
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
