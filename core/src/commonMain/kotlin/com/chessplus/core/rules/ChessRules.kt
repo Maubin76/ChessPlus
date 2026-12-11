@@ -5,6 +5,9 @@ import com.chessplus.core.model.Move
 import com.chessplus.core.model.Piece
 import com.chessplus.core.model.Square
 
+/** Position de départ d'une partie, en FEN. */
+const val kStandardFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
 /**
  * Point d'entrée des règles des échecs.
  *

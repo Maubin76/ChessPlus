@@ -156,6 +156,7 @@ def logo():
 kGame  = 'game/GameScreenShotsKt/'
 kApp   = 'AppScreenShotsKt/'
 kStats = 'StatsScreenShotsKt/'
+kAnalysis = 'AnalysisScreenShotsKt/'
 
 logo()
 
@@ -176,3 +177,6 @@ trio([shot(kStats + 'StatsTopShot_Clair'), tall(kStats + 'StatsFullDarkShot_Somb
 
 # 5. Sur mesure : puzzle du jour et son calendrier, entraînement ciblé, réglages de l'échiquier.
 trio([shot(kGame + 'RealGameDailyShot_Clair'), shot(kApp + 'RealTargetedShot_Sombre'), shot(kApp + 'RealSettingsWoodShot_Clair')], 'telephone-sur-mesure.png')
+
+# 6. Analyse des parties : file en arrière-plan, analyse d'une imprécision, mode « Mes erreurs ».
+trio([shot(kAnalysis + 'AnalysisHomeQueueShot_Clair'), shot(kAnalysis + 'AnalysisInaccuracyShot_Sombre'), shot(kGame + 'RealGameMistakeShot_Clair')], 'telephone-analyse.png')

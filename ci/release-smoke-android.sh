@@ -2,7 +2,7 @@
 # Test de fumée de l'APK release (R8, réduit) sur un émulateur, lancé par la CI (même principe
 # que PatrimoinePlus) : installation, lancement, choix du niveau du premier lancement
 # (« Commencer »), accueil (modes de jeu), un puzzle d'Arcade (« Indice »), retour à l'accueil,
-# onglet Stats puis Historique (en bas de la page), onglet Réglages ; aucun plantage (journal
+# onglet Stats puis Historique (en bas de la page), onglets Réglages et Analyse ; aucun plantage (journal
 # « crash » vide, processus vivant). L'appli est pilotée par son arbre d'accessibilité (uiautomator), sans
 # dépendre de son code : c'est bien l'APK produit qui est vérifié.
 # Usage : ci/release-smoke-android.sh chemin/vers/app-release.apk
@@ -100,6 +100,9 @@ adb shell input keyevent KEYCODE_BACK
 wait_for 'text="Statistiques"'
 tap "Réglages"
 wait_for 'text="Réglages"'
+check_alive
+tap "Analyse"
+wait_for 'text="Lien ou numéro de partie"'
 sleep 2
 check_alive
-echo "APK release vérifié : lancement, choix du niveau, accueil, puzzle, statistiques, historique et réglages sans plantage."
+echo "APK release vérifié : lancement, choix du niveau, accueil, puzzle, statistiques, historique, réglages et analyse sans plantage."

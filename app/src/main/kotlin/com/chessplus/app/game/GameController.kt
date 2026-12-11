@@ -61,6 +61,7 @@ class GameController(
 	private val clock: () -> Long,
 	private val preferences: GamePreferences = GamePreferences.kDefault,
 	private val daily: DailyStore = DailyStore.kNone,
+	private val mistakes: MistakeStore = MistakeStore.kNone,
 	private val opponentDelayMs: Long = kOpponentDelayMs,
 	private val startDelayMs: Long = kStartDelayMs,
 	private val wrongMoveDelayMs: Long = kWrongMoveDelayMs,
@@ -194,6 +195,12 @@ class GameController(
 
 	/** Jours dont le puzzle du jour a été réussi. */
 	private var dailySolved: Set<String> = emptySet()
+
+	/** Erreur rejouée (mode « Mes erreurs »), ou null. */
+	private var mistakeItem: MistakeItem? = null
+
+	/** Erreurs déjà proposées pendant la session (mode « Mes erreurs ») : chacune revient une fois au plus. */
+	private val servedMistakes = mutableSetOf<String>()
 
 	/** Vrai si le mode garde le puzzle en cours pour la reprise (Arcade seulement). */
 	private val keepsSession = mode == GameMode.Continuous
@@ -447,10 +454,7 @@ class GameController(
 			persistMutex.withLock {
 				if (!resultRecorded) {
 					val vDuration = durationMs()
-					val vRecorded = progress.record(
-						vSession.puzzle, PuzzleResult.Failure, vSession.mistakeCount, vSession.revealedCount, rated,
-						vDuration, failedAtMove ?: (vSession.solutionPly / 2 + 1),
-					)
+					val vRecorded = recordResult(vSession, PuzzleResult.Failure, vDuration, failedAtMove ?: (vSession.solutionPly / 2 + 1))
 					resultRecorded = true
 					countResult(vRecorded, vDuration)
 				}
@@ -633,6 +637,20 @@ class GameController(
 		if (keepsSession) {
 			sessions.clear()
 		}
+		if (mode is GameMode.MyErrors) {
+			val vItem = mistakes.next(servedMistakes)
+			mistakeItem = vItem
+			if (vItem == null) {
+				busy = false
+				session = null
+				header = GameHeader.NoPuzzle
+				publish()
+				return
+			}
+			servedMistakes += vItem.puzzle.id
+			load(vItem.puzzle)
+			return
+		}
 		val vOffset = if (mode == GameMode.Continuous || mode is GameMode.Daily) preferences.difficultyOffset else 0
 		val vPuzzle: Puzzle? = puzzles.next(rating + vOffset, inExcludeId, mode)
 		if (vPuzzle == null) {
@@ -657,7 +675,7 @@ class GameController(
 		session = PuzzleSession.start(vPuzzle, rules)
 		playerStartedAt = null
 		failedAtMove = null
-		rated = mode !is GameMode.Replay && challengeKind == null && puzzles.isNew(vPuzzle.id)
+		rated = mode !is GameMode.Replay && mode !is GameMode.MyErrors && challengeKind == null && puzzles.isNew(vPuzzle.id)
 		resultRecorded = false
 		recorded = null
 		startedAt = clock()
@@ -737,6 +755,10 @@ class GameController(
 	private fun submit(inMove: Move, inAnimate: Boolean) {
 		val vSession = session ?: return
 		selected = null
+		if (mode is GameMode.MyErrors && vSession.status == PuzzleStatus.PlayerToMove && vSession.board.legalMovesFrom(inMove.from).contains(inMove) && !vSession.isAccepted(inMove)) {
+			judge(inMove, inAnimate)
+			return
+		}
 		val vCapture = isCapture(vSession, inMove)
 		when (val vVerdict = vSession.submitMove(inMove)) {
 			MoveVerdict.Illegal -> publish()
@@ -749,23 +771,56 @@ class GameController(
 				persist()
 				scheduleOpponent(opponentDelayMs)
 			}
-			is MoveVerdict.Solved -> {
-				requestSound(SoundKind.Success)
-				showMove(inAnimate)
-				// Dernier coup trouvé : retour haptique et visuel de réussite, même après une erreur.
-				badge = inMove.to to BadgeKind.Success
-				requestHaptic(true)
-				val vRun = run
-				if (vRun != null) {
-					vRun.onSolved(vSession.puzzle.rating)
-					recordChallengeResult(vSession, PuzzleResult.Success)
-					header = GameHeader.Solved
-					scheduleNextChallenge(challengeNextDelayMs)
-				} else {
-					finish()
-				}
-			}
+			is MoveVerdict.Solved -> onSolved(vSession, inMove, inAnimate)
 			MoveVerdict.Wrong -> showWrongMove(inMove, inAnimate)
+		}
+	}
+
+	/**
+	 * Dernier coup trouvé : son, retour haptique et visuel de réussite (même après une erreur), puis
+	 * fin du puzzle ou puzzle de défi suivant.
+	 */
+	private fun onSolved(inSession: PuzzleSession, inMove: Move, inAnimate: Boolean) {
+		requestSound(SoundKind.Success)
+		showMove(inAnimate)
+		badge = inMove.to to BadgeKind.Success
+		requestHaptic(true)
+		val vRun = run
+		if (vRun != null) {
+			vRun.onSolved(inSession.puzzle.rating)
+			recordChallengeResult(inSession, PuzzleResult.Success)
+			header = GameHeader.Solved
+			scheduleNextChallenge(challengeNextDelayMs)
+		} else {
+			finish()
+		}
+	}
+
+	/**
+	 * Mes erreurs : un coup qui n'est ni le meilleur ni un coup accepté est montré, puis jugé par le
+	 * moteur ; presque aussi bon que le meilleur, il termine le puzzle, sinon c'est une erreur.
+	 */
+	private fun judge(inMove: Move, inAnimate: Boolean) {
+		val vSession = session ?: return
+		val vShown = boardPieces(vSession).toMutableMap()
+		vShown.remove(inMove.from)?.let { inPiece -> vShown[inMove.to] = inMove.promotion?.let { Piece(inPiece.color, it) } ?: inPiece }
+		displayOverride = vShown
+		showMove(inAnimate)
+		badge = null
+		header = GameHeader.Checking
+		busy = true
+		publish()
+		pending = scope.launch {
+			val vGood = mistakes.judge(vSession.puzzle.id, inMove)
+			displayOverride = null
+			busy = false
+			if (vGood) {
+				vSession.acceptJudgedMove(inMove)
+				onSolved(vSession, inMove, inAnimate = false)
+			} else {
+				vSession.submitMove(inMove)
+				showWrongMove(inMove, inAnimate = false)
+			}
 		}
 	}
 
@@ -994,10 +1049,7 @@ class GameController(
 				val vResult = vSession.result
 				if (!resultRecorded && vResult != null) {
 					val vDuration = durationMs()
-					val vRecorded = progress.record(
-						vSession.puzzle, vResult, vSession.mistakeCount, vSession.revealedCount, rated,
-						vDuration, if (vResult == PuzzleResult.Failure) failedAtMove else null,
-					)
+					val vRecorded = recordResult(vSession, vResult, vDuration, if (vResult == PuzzleResult.Failure) failedAtMove else null)
 					recorded = vRecorded
 					resultRecorded = true
 					countResult(vRecorded, vDuration)
@@ -1015,6 +1067,20 @@ class GameController(
 			persistJobs.removeAll { it.isCompleted }
 			persistJobs.add(vJob)
 		}
+	}
+
+	/**
+	 * Enregistre le résultat d'un puzzle dans la progression. Dans le mode « Mes erreurs », rien n'est
+	 * enregistré (ce ne sont pas des puzzles de la base, ni notés) : une erreur retrouvée sort de la liste.
+	 */
+	private suspend fun recordResult(inSession: PuzzleSession, inResult: PuzzleResult, inDurationMs: Long?, inFailedAtMove: Int?): RecordedResult {
+		if (mode is GameMode.MyErrors) {
+			if (inResult == PuzzleResult.Success) {
+				mistakes.markSolved(inSession.puzzle.id)
+			}
+			return RecordedResult(inResult, rating, rating)
+		}
+		return progress.record(inSession.puzzle, inResult, inSession.mistakeCount, inSession.revealedCount, rated, inDurationMs, inFailedAtMove)
 	}
 
 	/**
@@ -1115,7 +1181,7 @@ class GameController(
 			orientation = (vSession?.puzzle?.playerColor ?: com.chessplus.core.model.Color.White).let { if (flipped) it.opposite() else it },
 			sideToMove = vSession?.puzzle?.playerColor ?: com.chessplus.core.model.Color.White,
 			puzzleId = vSession?.puzzle?.id,
-			puzzleRating = vSession?.puzzle?.rating,
+			puzzleRating = vSession?.puzzle?.rating?.takeIf { mode !is GameMode.MyErrors },
 			puzzleThemes = vSession?.puzzle?.themes ?: com.chessplus.core.model.ThemeSet.kEmpty,
 			showThemeTag = mode is GameMode.Targeted,
 			notation = vSession?.let { vNoted -> reviewPly?.let { solutionNotation(vNoted, it) } ?: notationOf(vNoted) } ?: emptyList(),
@@ -1126,8 +1192,10 @@ class GameController(
 			clockEnd = clockEnd,
 			tally = run?.let { SessionTally(it.score, it.misses, null, it.averageDurationMs) }
 				?: SessionTally(sessionSolved, sessionFailed, sessionDelta.roundToInt(), if (sessionTimedCount == 0) null else sessionTimedMs / sessionTimedCount),
-			sessionRecap = mode == GameMode.Continuous || mode is GameMode.Targeted || mode == GameMode.Review,
+			sessionRecap = mode == GameMode.Continuous || mode is GameMode.Targeted || mode == GameMode.Review || mode is GameMode.MyErrors,
 			isReview = mode == GameMode.Review,
+			isMistakes = mode is GameMode.MyErrors,
+			mistake = mistakeItem?.takeIf { vSession != null }?.let { MistakeUi(it.moveNumber, it.playedSan, it.playedClass) },
 			keepsPuzzle = keepsSession,
 			sessionStartedAt = sessionStartedAt,
 			pendingConfirm = pendingMove != null,

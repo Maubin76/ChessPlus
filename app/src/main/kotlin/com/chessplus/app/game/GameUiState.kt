@@ -1,5 +1,6 @@
 package com.chessplus.app.game
 
+import com.chessplus.analysis.review.MoveClass
 import com.chessplus.core.model.Color
 import com.chessplus.core.model.Move
 import com.chessplus.core.model.Piece
@@ -35,6 +36,9 @@ sealed interface GameHeader {
 
 	/** Aucun problème disponible. */
 	data object NoPuzzle : GameHeader
+
+	/** Mes erreurs : coup inattendu soumis au moteur, en attente de son jugement. */
+	data object Checking : GameHeader
 
 	/** Défi : problème réussi, le suivant arrive. */
 	data object Solved : GameHeader
@@ -259,6 +263,8 @@ data class HapticEvent(val id: Int, val success: Boolean)
  * @property solutionPly revue de la solution : nombre de coups de la solution affichés, ou null pour la position réelle.
  * @property solutionLength nombre de coups de la solution, ou 0 si la revue n'est pas disponible (puzzle non terminé, défi).
  * @property sessionStartedAt début de la session (ouverture de l'écran, millisecondes), ou null avant le démarrage.
+ * @property mistake erreur rejouée (mode « Mes erreurs »), affichée à la place du numéro et du classement du puzzle, ou null.
+ * @property isMistakes vrai dans le mode « Mes erreurs » (message propre quand il n'y a plus d'erreur à rejouer).
  */
 data class GameUiState(
 	val header: GameHeader = GameHeader.Loading,
@@ -301,4 +307,15 @@ data class GameUiState(
 	val solutionPly: Int? = null,
 	val solutionLength: Int = 0,
 	val sessionStartedAt: Long? = null,
+	val mistake: MistakeUi? = null,
+	val isMistakes: Boolean = false,
 )
+
+/**
+ * Erreur rejouée dans le mode « Mes erreurs », pour l'en-tête de l'écran de jeu.
+ *
+ * @property moveNumber numéro du coup fautif dans la partie (« Coup 14 »).
+ * @property playedSan coup joué dans la partie.
+ * @property playedClass classification du coup joué (pastille).
+ */
+data class MistakeUi(val moveNumber: Int, val playedSan: String, val playedClass: MoveClass)

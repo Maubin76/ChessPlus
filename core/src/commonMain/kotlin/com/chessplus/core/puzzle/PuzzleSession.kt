@@ -17,7 +17,7 @@ enum class PuzzleStatus {
 	/** Le joueur doit trouver le coup suivant. */
 	PlayerToMove,
 
-	/** Le problème est terminé : dernier coup de la solution joué, ou mat alternatif. */
+	/** Le problème est terminé : dernier coup de la solution joué, ou coup alternatif accepté. */
 	Solved,
 }
 
@@ -45,7 +45,8 @@ sealed interface MoveVerdict {
 	/**
 	 * Bon coup qui termine le problème.
 	 *
-	 * @property alternativeMate vrai si le coup diffère de la solution mais donne mat.
+	 * @property alternativeMate vrai si le coup diffère de la solution mais donne mat, fait partie des
+	 *   coups acceptés du problème ou a été validé par un juge externe.
 	 */
 	data class Solved(val alternativeMate: Boolean) : MoveVerdict
 
@@ -59,7 +60,7 @@ sealed interface MoveVerdict {
  *
  * @property puzzleId identifiant du problème.
  * @property solutionPly nombre de coups de [Puzzle.moves] déjà joués sur l'échiquier.
- * @property alternativeMateUci coup de mat alternatif qui a terminé le problème, en UCI, ou null.
+ * @property alternativeMateUci coup alternatif (mat ou coup accepté) qui a terminé le problème, en UCI, ou null.
  * @property mistakeCount nombre de mauvais coups joués.
  * @property revealedCount nombre d'indices utilisés (un par coup du joueur au plus).
  */
@@ -90,7 +91,7 @@ class PuzzleSession private constructor(
 	var solutionPly: Int = 0
 		private set
 
-	/** Coup de mat alternatif qui a terminé le problème, ou null. */
+	/** Coup alternatif qui a terminé le problème (mat, coup accepté ou validé par un juge externe), ou null. */
 	var alternativeMate: Move? = null
 		private set
 
@@ -157,8 +158,9 @@ class PuzzleSession private constructor(
 	/**
 	 * Examine un coup du joueur.
 	 *
-	 * Le coup attendu (promotion comprise) est joué. Un autre coup légal qui donne mat est
-	 * accepté et termine le problème. Tout autre coup légal est une erreur et n'est pas joué.
+	 * Le coup attendu (promotion comprise) est joué. Un autre coup légal qui donne mat, ou qui fait
+	 * partie des [Puzzle.alternatives] pour le dernier coup du joueur, est accepté et termine le
+	 * problème. Tout autre coup légal est une erreur et n'est pas joué.
 	 *
 	 * @throws IllegalStateException si ce n'est pas au joueur de jouer.
 	 */
@@ -171,13 +173,33 @@ class PuzzleSession private constructor(
 			playSolutionMove()
 			return if (status == PuzzleStatus.Solved) MoveVerdict.Solved(alternativeMate = false) else MoveVerdict.Correct
 		}
-		if (givesMate(inMove)) {
-			position.play(inMove)
-			alternativeMate = inMove
-			return MoveVerdict.Solved(alternativeMate = true)
+		if (isLastPlayerMove() && inMove in puzzle.alternatives || givesMate(inMove)) {
+			return playAlternative(inMove)
 		}
 		mistakeCount++
 		return MoveVerdict.Wrong
+	}
+
+	/**
+	 * Indique si un coup légal du joueur serait accepté par [submitMove] : coup attendu, mat, ou coup
+	 * accepté du problème. Un coup refusé peut encore être soumis à un juge externe ([acceptJudgedMove]).
+	 */
+	fun isAccepted(inMove: Move): Boolean =
+		status == PuzzleStatus.PlayerToMove && position.isLegal(inMove) &&
+			(inMove == puzzle.moves[solutionPly] || isLastPlayerMove() && inMove in puzzle.alternatives || givesMate(inMove))
+
+	/**
+	 * Accepte un coup que la session refuserait mais qu'un juge externe a validé (mode « Mes erreurs » :
+	 * Stockfish le juge presque aussi bon que le meilleur) : le coup est joué et termine le problème.
+	 * Seul le dernier coup du joueur peut être accepté ainsi ; un tel coup n'est pas repris après une
+	 * interruption.
+	 *
+	 * @throws IllegalStateException si ce n'est pas au joueur de jouer son dernier coup, ou si le coup est illégal.
+	 */
+	fun acceptJudgedMove(inMove: Move): MoveVerdict {
+		check(status == PuzzleStatus.PlayerToMove && isLastPlayerMove()) { "Seul le dernier coup du joueur peut être jugé ($status)" }
+		check(position.isLegal(inMove)) { "Coup illégal : $inMove" }
+		return playAlternative(inMove)
 	}
 
 	/**
@@ -246,6 +268,20 @@ class PuzzleSession private constructor(
 	)
 
 	/**
+	 * Indique si le joueur en est à son dernier coup.
+	 */
+	private fun isLastPlayerMove(): Boolean = solutionPly == puzzle.moves.size - 1
+
+	/**
+	 * Joue un coup alternatif accepté, qui termine le problème.
+	 */
+	private fun playAlternative(inMove: Move): MoveVerdict {
+		position.play(inMove)
+		alternativeMate = inMove
+		return MoveVerdict.Solved(alternativeMate = true)
+	}
+
+	/**
 	 * Joue le coup suivant de la solution et le retourne.
 	 */
 	private fun playSolutionMove(): Move {
@@ -288,8 +324,11 @@ class PuzzleSession private constructor(
 			vSession.revealedCount = inSnapshot.revealedCount
 			if (inSnapshot.alternativeMateUci != null) {
 				val vMate = Move.fromUci(inSnapshot.alternativeMateUci)
-				require(vSession.status == PuzzleStatus.PlayerToMove && vSession.position.isLegal(vMate) && vSession.givesMate(vMate)) {
-					"Mat alternatif invalide dans l'état : ${inSnapshot.alternativeMateUci}"
+				require(
+					vSession.status == PuzzleStatus.PlayerToMove && vSession.position.isLegal(vMate) &&
+						(vSession.givesMate(vMate) || vSession.isLastPlayerMove() && vMate in inPuzzle.alternatives)
+				) {
+					"Coup alternatif invalide dans l'état : ${inSnapshot.alternativeMateUci}"
 				}
 				vSession.position.play(vMate)
 				vSession.alternativeMate = vMate

@@ -247,4 +247,44 @@ class PuzzleSessionTest {
 			PuzzleSession.restore(kTwoMatesPuzzle, rules, vSession.snapshot().copy(alternativeMateUci = "e1e7"))
 		}
 	}
+
+	/**
+	 * Erreur d'une partie analysée (mode « Mes erreurs ») : après 1. e4 e5 2. Nf3, les noirs ont joué
+	 * f6 ; meilleur coup Nc6, deuxième ligne d6 presque aussi bonne.
+	 */
+	private val kMistakePuzzle = Puzzle(
+		"mistake:1:3", "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", Move.listFromUci("g1f3 b8c6"), 0, ThemeSet.kEmpty,
+		alternatives = setOf(Move.fromUci("d7d6")),
+	)
+
+	/** Vérifie les coups acceptés en plus de la solution, et leur reprise. */
+	@Test
+	fun alternativesAreAccepted() {
+		val vSession = PuzzleSession.start(kMistakePuzzle, rules)
+		vSession.playOpponentMove()
+		assertTrue(vSession.isAccepted(Move.fromUci("b8c6")))
+		assertTrue(vSession.isAccepted(Move.fromUci("d7d6")))
+		assertFalse(vSession.isAccepted(Move.fromUci("f7f6")))
+		assertFalse(vSession.isAccepted(Move.fromUci("e8e6")), "un coup illégal n'est jamais accepté")
+		assertEquals(MoveVerdict.Solved(alternativeMate = true), vSession.submitMove(Move.fromUci("d7d6")))
+		assertEquals(PuzzleResult.Success, vSession.result)
+		val vRestored = PuzzleSession.restore(kMistakePuzzle, rules, vSession.snapshot())
+		assertEquals(vSession.board.fen(), vRestored.board.fen())
+	}
+
+	/** Vérifie l'acceptation d'un coup validé par un juge externe, après une première erreur. */
+	@Test
+	fun judgedMoveIsAccepted() {
+		val vSession = PuzzleSession.start(kMistakePuzzle, rules)
+		vSession.playOpponentMove()
+		assertEquals(MoveVerdict.Wrong, vSession.submitMove(Move.fromUci("f7f6")))
+		assertEquals(MoveVerdict.Solved(alternativeMate = true), vSession.acceptJudgedMove(Move.fromUci("g8f6")))
+		assertEquals(PuzzleStatus.Solved, vSession.status)
+		assertEquals(PuzzleResult.Failure, vSession.result, "l'erreur précédente compte toujours")
+		assertEquals(Move.fromUci("g8f6"), vSession.lastMove)
+		assertFailsWith<IllegalStateException> { vSession.acceptJudgedMove(Move.fromUci("a7a6")) }
+		val vLong = PuzzleSession.start(SampleData.kPuzzles.first(), rules)
+		vLong.playOpponentMove()
+		assertFailsWith<IllegalStateException>("pas avant le dernier coup du joueur") { vLong.acceptJudgedMove(vLong.board.legalMoves().first()) }
+	}
 }

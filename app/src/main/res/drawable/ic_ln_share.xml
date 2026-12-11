@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône au trait « partager » dans le style du design system ChessPlus (création AnalyzePlus). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="24dp"
+	android:height="24dp"
+	android:viewportWidth="24"
+	android:viewportHeight="24">
+	<path
+		android:pathData="M12 15V4M12 4 8 8M12 4l4 4M5 12v8h14v-8"
+		android:fillColor="#FF000000"
+		android:fillAlpha="0"
+		android:strokeColor="#FF000000"
+		android:strokeWidth="1.6"
+		android:strokeLineCap="square"
+		android:strokeLineJoin="round" />
+</vector>

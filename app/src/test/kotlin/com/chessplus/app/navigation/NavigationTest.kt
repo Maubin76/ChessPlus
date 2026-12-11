@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.chessplus.core.chesscom.GameKind
 
 /**
  * Tests de la navigation : encodage des écrans et pile.
@@ -37,6 +38,12 @@ class NavigationTest {
 			Destination.Game(GameMode.Challenge(ChallengeKind.Survival)),
 			Destination.Game(GameMode.Challenge(ChallengeKind.Rush)),
 			Destination.Game(GameMode.Targeted(TrainingCriteria(ThemeSet.parse("fork zugzwang smotheredMate"), Difficulty.Range, 900..1300))),
+			Destination.AnalysisHome,
+			Destination.Analysis(189134040280, GameKind.Live),
+			Destination.Analysis(42, GameKind.Daily),
+			Destination.Analysis(7, null),
+			Destination.Game(GameMode.MyErrors()),
+			Destination.Game(GameMode.MyErrors(189134040280, false)),
 		)
 		for (vDestination in vDestinations) {
 			assertEquals(vDestination, DestinationCodec.decode(DestinationCodec.encode(vDestination)))

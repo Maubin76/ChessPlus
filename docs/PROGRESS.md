@@ -1,6 +1,87 @@
 # Avancement de ChessPlus
 
-## Phase en cours
+## Fusion d'AnalyzePlus (v3), publiée en 3.0.0
+
+**Fusion d'AnalyzePlus (v3)**, commencée le 2026-12-10 sur la branche `fusion-analyse` : ChessPlus reçoit l'analyse des parties Chess.com avec Stockfish. Plan et décisions de Mathieu : [PLAN-FUSION.md](PLAN-FUSION.md) (copie du plan d'AnalyzePlus, commit `ca598cf`). Chaque étape se termine par une validation de Mathieu ; rien n'est fusionné dans `main` sans son accord (toute mise à jour de `main` publie une release).
+
+| Étape | Contenu | État |
+| --- | --- | --- |
+| 0 | Préparation : branche `fusion-analyse`, licence GPLv3 (commit `2f605c4`), spécification et suivi | faite, validée le 2026-12-10 |
+| 1 | Stockfish dans ChessPlus (téléchargement vérifié, bibliothèque native, cache CI), analyse minimale, test sur le S24 avec accord | faite, validée le 2026-12-10 (S24 : profondeur 20 en 1,7 s) |
+| 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, validée le 2026-12-10 |
+| 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, validée le 2026-12-10 |
+| 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
+| 5 | Mode de jeu « Mes erreurs » | faite, validée le 2026-12-11 |
+| 6 | Vérification complète, test sur le téléphone avec accord | faite, validée le 2026-12-11 (build complet vert, test sur le S24 par Mathieu) |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; reste l'archivage d'AnalyzePlus |
+
+Version : `chessplus.version` passée à 3.0.0 (trois nombres, comme 2.0.0 ; le plan disait « 3.0 ») et `chessplus.versionCode` à 4 juste avant la fusion de `fusion-analyse` dans `main`.
+
+Étape 1 (2026-12-10) :
+- Tâche Gradle `downloadStockfish` reprise d'AnalyzePlus : archive officielle `sf_19` Android ARM64, empreinte SHA-256 vérifiée, gardée dans `~/.gradle/caches/chessplus/stockfish` ; binaire installé comme `lib/arm64-v8a/libstockfish.so` (`useLegacyPackaging`, extrait sur le téléphone), licence dans `assets/stockfish-license.txt`. APK release : 106 Mo (27 Mo avant).
+- Module `:analysis` créé dès cette étape avec la partie moteur seulement (`Score`, `Engine`, `UciInfo` en commonMain, `UciEngine` en jvmShared) et ses tests (8 repris d'AnalyzePlus, plus un test facultatif avec le vrai Stockfish, variable `STOCKFISH_COMMAND`, binaire Windows natif). Le reste du code d'analyse arrive à l'étape 2. `kStandardFen` ajouté à `:core`.
+- Essai du moteur dans Réglages › À propos (« Moteur d'analyse ») : analyse de la position de départ à la profondeur 20, avec la durée, le meilleur coup et le nombre de cœurs ; « Indisponible sur cet appareil » sans binaire ARM64. Stockfish cité dans les crédits.
+- CI : archive de Stockfish en cache. Depuis le 2026-12-11 (demande de Mathieu), elle ne se déclenche plus que sur `main` : les push sur `fusion-analyse` ne la lancent plus (vérification locale par `./gradlew build`, lancement manuel possible depuis l'onglet Actions).
+- Essai sur le Galaxy S24 par Mathieu : Stockfish démarre, profondeur 20 en 1,7 s depuis la position de départ.
+
+Étape 2 (2026-12-10) :
+- `org.json` remplacé par **kotlinx-serialization-json 1.13.0** (choix de Mathieu ; arbre JSON seulement, sans plugin de compilation).
+- `:core` : `chesscom/GameReference` et `chesscom/Tcn` (le décodage TCN rend des `Move` de `core.model`).
+- `:analysis` commonMain : modèle de partie (`Game`, `Player`, `GameMove`), `GameReplay` (rejeu par `ChessRules`, notation algébrique de `:core`, lettres anglaises), `WinChances`, `Accuracy`, `GameAnalyzer`, `GameReview` (classification), `OpeningBook`, `MoveComments` (données : l'application composera les phrases avec ses textes), `Retry` (choix des positions et validation ; les coups légaux passent par `ChessRules`), lecture JSON de Chess.com (`ArchiveGame`, `ChessComParser`, erreurs typées sans texte affiché). jvmShared : `UciEngine`, `ChesslibMaterial` (derrière l'interface `MaterialRules`), `OpeningBookLoader`, `ChessComClient` (User-Agent « ChessPlus (Android) » seulement).
+- Livre d'ouvertures de Lichess (CC0) dans `app/src/main/assets/openings/`.
+- Défaut découvert : un test d'AnalyzePlus jouait un coup illégal (dame d5-d1 à travers le pion d2) que `isMoveLegal` de chesslib acceptait ; les règles de ChessPlus le refusent, le test joue maintenant un vrai échange de dames.
+- **Calibrage** : à partir des analyses gardées par AnalyzePlus (50 parties), les trois journaux (pentes, planchers, agrégations) sont identiques octet pour octet ; pente de Lichess et plancher 10 : écart absolu moyen 3,66 chez les joueurs forts et 6,07 vers 1200. Nouvelle analyse complète par le Stockfish Windows natif avec le code de ChessPlus : 3,88 et 6,26 (mêmes 3 629 positions ; 78 % de meilleurs coups identiques, écart médian 6 centièmes : variation normale d'une recherche multifil limitée à 1 s par position).
+- **Tests d'AnalyzePlus (58)** : 50 repris dans `:core` et `:analysis` (dont 9 facultatifs : vrai moteur, API Chess.com, calibrage ; tous passés avec le Stockfish natif). Restent pour la suite : 5 tests de textes affichés (notation française, évaluations, fins de partie et cadences, ancienneté, pendules) à l'étape 4 ; la session et les coups de « Réessayer » à l'étape 5 (machinerie des puzzles et règles de `:core`) ; la sauvegarde des erreurs retrouvées à l'étape 3 (Room).
+- Notation des coups : lettres anglaises partout, dans l'analyse comme dans les puzzles (décision de Mathieu le 2026-12-10).
+
+Étape 3 (2026-12-10) :
+- Base utilisateur **v6** (migration automatique 5 → 6, nouvelles tables) : `analyzed_game` (joueurs, en-têtes, coups UCI, pendules, précisions, date d'analyse), `analyzed_position` (meilleur coup, lignes du moteur tronquées à 8 coups, classification du coup qui mène à la position, pour le mode « Mes erreurs » sans recharger le livre d'ouvertures), `retry_solved` (erreurs retrouvées).
+- `AnalysisRepository` (`:data`, qui dépend désormais de `:analysis`) : enregistrement d'une partie analysée et de son bilan dans une transaction, relecture (coups rejoués), liste des parties analysées, erreurs retrouvées ; au plus 50 parties, une partie analysée de nouveau remplace la précédente et garde ses erreurs retrouvées. Pas de reprise des données d'AnalyzePlus.
+- Sauvegarde et import : la copie de la base couvre les nouvelles tables ; une sauvegarde de la v2.0.0 (v5) est acceptée et passe en v6 à l'ouverture, sans perte (testé).
+- Réglages : pseudo Chess.com (`chessComUsername`) et vitesse d'analyse (`analysisSpeed` : Rapide 16 / 0,4 s, Normal 20 / 1 s, Approfondi 24 / 2,5 s, `AnalysisSpeed` dans `:analysis`) dans le `SettingsStore` ; leur écran vient à l'étape 4.
+- Tests : `AnalysisRepositoryTest` (aller-retour, erreurs retrouvées, 50 parties, codage), migration depuis la v5, sauvegarde avec une partie analysée. Le test « solvedSaved » d'AnalyzePlus est ainsi repris : 51 des 58.
+
+Étape 4 (2026-12-10) :
+- Thème : `MoveClassColors` (`ChessPlusTheme.moveClasses`), pastilles et icônes de badges d'AnalyzePlus, `InputField`, fond réglable de `Chip`, icône `ic_ln_analysis` (loupe).
+- `ChessBoard` : flèches et pastille d'angle (paramètres facultatifs, l'échiquier reste indépendant de l'analyse) ; `EvalBar`.
+- Écrans (`app/.../analysis/`) : onglet Analyse (`AnalysisHomeViewModel`, `AnalysisHomeScreen`), écran d'analyse (`AnalysisViewModel` : relecture d'une partie gardée ou analyse avec la vitesse des réglages puis enregistrement ; moteur arrêté quand l'écran est quitté), vues du bilan, textes et formats (`AnalysisTexts`, mots dans `strings_analysis.xml`).
+- Navigation : `NavTab.Analysis`, destinations `AnalysisHome` et `Analysis(gameId, kind)` avec leur codage ; partage `SEND` (texte) reçu par `MainActivity` (`launchMode="singleTop"`, `adjustResize`) ; permission `INTERNET`.
+- Réglages : section « Analyse » (pseudo Chess.com, vitesse).
+- Tests : formats (évaluations, pendules, dates, cadences, ancienneté, issue d'une partie) repris des tests de notation d'AnalyzePlus, navigation ; test de fumée : onglet Analyse. Tests d'AnalyzePlus : 55 des 58 repris ; « frenchNotation » abandonné (notation anglaise), la traduction des fins de partie n'était affichée nulle part ; restent la session et les coups de « Réessayer » pour l'étape 5.
+- Captures : onglet Analyse (clair, sombre, sans pseudo, chargement, grande police), analyse (imprécision en clair et en sombre, mat avec l'échiquier retourné, analyse en cours, grande police), réglages entiers.
+
+Étape 5 (2026-12-10) :
+- `:core` : `Puzzle.alternatives` (coups acceptés pour le dernier coup du joueur), `PuzzleSession.isAccepted` et `acceptJudgedMove` (coup validé par un juge externe) ; reprise d'un coup accepté.
+- `:data` : `AnalysisRepository.mistakeRefs` (erreurs pas encore retrouvées, camp du pseudo, parties récentes d'abord, limitation à une partie) et `observeSolved`.
+- `:app` : `GameMode.MyErrors(gameId, white)`, `MistakeStore` (source et juge) et son implémentation `AnalysisMistakeStore` (puzzles construits avec `Retry.items`, juge Stockfish lancé à la demande et arrêté avec l'écran) ; `GameController` : erreurs proposées une fois par session, examen des coups inattendus (`GameHeader.Checking`), rien enregistré dans la progression ; en-tête « Coup 14 » / « Tu as joué » ; ligne de l'accueil ; « Réessayer tes erreurs » dans l'écran d'analyse ; codage de la destination.
+- Tests : `PuzzleSessionTest` (coups acceptés, coup jugé), `AnalysisRepositoryTest.mistakeRefs`, `GameControllerTest.myErrors` (en-tête, meilleur coup, deuxième ligne sans juge, coup jugé bon puis mauvais, fin de liste, rien dans la progression), navigation. Les derniers tests d'AnalyzePlus (« moves » et « session » de « Réessayer ») sont couverts par ces tests et par ceux des règles de `:core` : **58 sur 58 repris** (dont « frenchNotation » abandonné par décision).
+- Captures : écran de jeu « Mes erreurs » (clair, sombre, examen par le moteur, fin de session, grande police), « Réessayer tes erreurs » dans l'analyse, accueil.
+- Option laissée pour plus tard (plan) : verser aussi dans la Révision les erreurs ratées.
+
+Vitesse de l'analyse (demandée par Mathieu le 2026-12-10, solutions 1 et 2 retenues, partition entre plusieurs moteurs écartée) :
+- `GameAnalyzer.analyzeInTwoPasses` : passe rapide (profondeur 12, 0,2 s au plus par position) sur toutes les positions, puis passe normale sans les positions légères ; mémoire du moteur gardée entre les deux passes.
+- `OpeningBook.lightPositions` : positions de la théorie dont l'analyse rapide suffit (toutes sauf la dernière atteinte par un coup théorique, qui sert à juger le premier coup hors théorie).
+- Écran d'analyse : bilan provisoire après la passe rapide, recalculé toutes les 8 positions affinées ; progression « Analyse rapide » puis « Affinage de l'analyse » ; enregistrement à la fin de l'affinage.
+- Mesure sur les 50 parties de calibrage (Stockfish natif) : 5,8 % (joueurs forts) et 8,8 % (vers 1200) des positions sont légères ; écart moyen avec Chess.com 3,66 → 3,66 et 6,07 → 6,09. La passe rapide coûte environ 50 ms par position sur PC : la durée totale reste proche de l'analyse en une passe (les positions légères compensent à peu près la passe rapide), mais le premier bilan arrive en quelques secondes au lieu d'une minute et demie.
+- Tests : `GameAnalyzerTest.twoPasses`, `OpeningBookTest.lightPositions` ; capture de l'affinage.
+
+Analyse en arrière-plan et file de parties (demandée par Mathieu le 2026-12-10 ; service Android au premier plan et moitié des cœurs retenus) :
+- `Engine.setThreads` (UCI `setoption name Threads`), crochet `inBeforePosition` de `analyzeInTwoPasses` pour changer le nombre de fils entre deux positions.
+- `AnalysisQueue` (app) : file unique, partie en tête qui interrompt la partie en cours (reprise juste après), retrait, arrêt, erreur du moteur, fin de série annoncée seulement si une partie non affichée a été analysée ; moteur arrêté quand la file se vide. Dépendances derrière `AnalysisQueueHost` (remplacées dans `AnalysisQueueTest`).
+- `AnalysisService` : service au premier plan (`specialUse`), notification d'avancement avec « Arrêter », notification « Analyses terminées » qui ouvre l'onglet Analyse ; permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_SPECIAL_USE`.
+- `AnalysisViewModel` ne pilote plus de moteur : il confie la partie à la file et suit son avancement ; l'analyse continue quand l'écran est quitté.
+- Onglet Analyse : carte de la file, « + » / horloge / avancement sur chaque dernière partie, « Tout analyser ».
+- Tests : `AnalysisQueueTest` (ordre, partie affichée, préemption, retrait, arrêt, erreur), `UciEngineTest.setThreads` ; captures de la file (clair, sombre, grande police).
+- À vérifier sur le S24 à l'étape 6 : notification, analyse qui continue application fermée, puzzles fluides pendant l'analyse.
+
+Analyse automatique de la nuit (demandée par Mathieu le 2026-12-11 ; autorisation « Alarmes et rappels », lancement quel que soit l'état de la batterie) :
+- Réglages `autoAnalysis` et `autoAnalysisMinutes` (3 h par défaut) ; section « Analyse » : interrupteur, heure, ligne d'autorisation si elle manque.
+- `AutoAnalysis` : alarme exacte (`setExactAndAllowWhileIdle`, permission `SCHEDULE_EXACT_ALARM`), `AutoAnalysisReceiver` qui démarre le service (action `AUTO_ANALYSIS`) et programme le lendemain, `AutoAnalysisRescheduler` (redémarrage, mise à jour, changement d'heure, autorisation accordée) ; choix des parties `selectGames` (24 heures, ni analysées ni dans la file, les plus anciennes d'abord).
+- `AnalysisService` : recherche des parties avant le suivi de la file, verrou de réveil (`WAKE_LOCK`, aussi utile à l'analyse en arrière-plan écran éteint), canal discret « Analyse de la nuit ».
+- `AnalysisQueue` : parties ajoutées sans bruit (`inQuiet`), série annoncée sans bruit si elle n'en contient pas d'autres.
+- Tests : `AutoAnalysisTest`, `AnalysisQueueTest.quietBatch` ; captures des réglages (analyse automatique activée, autorisation manquante).
+- Batterie minimale (demandée par Mathieu le 2026-12-11) : réglage `autoAnalysisMinBattery` (Aucune, 20, 30, 50, 70 %, 30 % par défaut), vérifié au déclenchement de l'alarme (`AutoAnalysis.batteryAllows` : en charge, ou niveau au moins égal au seuil) ; dialogue de choix commun avec l'objectif quotidien (`ChoiceDialog`) ; test `AutoAnalysisTest.batteryThreshold`.
+- À vérifier sur le S24 à l'étape 6 : autorisation « Alarmes et rappels », analyse lancée à l'heure choisie écran éteint, notification discrète au réveil.
 
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 

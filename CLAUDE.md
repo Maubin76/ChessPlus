@@ -1,6 +1,6 @@
 # ChessPlus
 
-Application Android d'entraînement aux puzzles d'échecs, hors connexion, à partir de la base Lichess. Version publiée : 2.0.0 (V1 en 1.0).
+Application Android d'entraînement aux puzzles d'échecs, hors connexion, à partir de la base Lichess. Version publiée : 3.0.0, avec l'analyse des parties Chess.com par Stockfish (V2 en 2.0.0, V1 en 1.0).
 
 - Spécification de référence : [docs/SPEC.md](docs/SPEC.md). À lire en entier avant toute tâche.
 - État d'avancement et décisions : [docs/PROGRESS.md](docs/PROGRESS.md). À tenir à jour à chaque étape.
@@ -9,7 +9,7 @@ Application Android d'entraînement aux puzzles d'échecs, hors connexion, à pa
 ## Commandes
 
 - Build complet et tests (vérifie aussi les captures d'écran de référence) : `./gradlew build`
-- Tests d'un module : `./gradlew :core:allTests`, `./gradlew :data:allTests`, `./gradlew :puzzle-builder:test`, `./gradlew :app:testDebugUnitTest`
+- Tests d'un module : `./gradlew :core:allTests`, `./gradlew :data:allTests`, `./gradlew :analysis:allTests`, `./gradlew :puzzle-builder:test`, `./gradlew :app:testDebugUnitTest`
 - Captures d'écran de référence (`app/src/screenshotTestDebug/reference`) : `./gradlew :app:updateDebugScreenshotTest` après tout changement visuel voulu
 - Installation sur le téléphone (sur autorisation) : `./gradlew :app:installRelease`, jamais `installDebug` (le téléphone porte la release, signée par la clé décrite dans `~/.gradle/gradle.properties` ; ne jamais afficher ces mots de passe ni versionner la clé)
 - Génération de la base (manuel uniquement) : `./gradlew :puzzle-builder:run --args="<chemin du .csv.zst> [options]"`
@@ -17,7 +17,8 @@ Application Android d'entraînement aux puzzles d'échecs, hors connexion, à pa
 
 ## Branches et publication
 
-- Travailler sur une branche dédiée (jamais directement sur `main`), et y pousser.
+- Travailler sur une branche dédiée (jamais directement sur `main`), et y pousser. La fusion d'AnalyzePlus (`fusion-analyse`, [docs/PLAN-FUSION.md](docs/PLAN-FUSION.md)) est publiée en 3.0.0.
+- La CI ne se déclenche que sur `main` (choix de Mathieu) : sur une branche de travail, vérifier avec `./gradlew build`.
 - Toute mise à jour de `main`, même forcée, publie une release par la CI : ne rien fusionner dans `main` ni publier sans l'accord explicite de Mathieu.
 - Version dans `gradle.properties` (`chessplus.version`, `chessplus.versionCode`) : publiée telle quelle si son tag n'existe pas, sinon augmentée par la CI (2.0.0 → 2.1.0).
 

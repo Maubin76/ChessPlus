@@ -3,8 +3,11 @@ package com.chessplus.data
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.chessplus.core.puzzle.PuzzleResult
+import com.chessplus.data.analysis.RetrySolvedEntity
 import com.chessplus.data.user.ChallengeRunEntity
 import com.chessplus.data.user.DailyPuzzleEntity
+import com.chessplus.data.user.UserBackup
+import com.chessplus.data.user.UserDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -14,7 +17,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * Test de la migration de la base utilisateur de la version 1 (v1.0 publiée) à la dernière version.
+ * Tests de la migration de la base utilisateur vers la dernière version : depuis la version 1 (v1.0
+ * publiée) et depuis la version 5 (v2.0.0 publiée, avant l'analyse des parties), ce qui couvre aussi
+ * l'import d'une sauvegarde de la progression faite avec ces versions.
  */
 class UserMigrationTest {
 	/**
@@ -32,6 +37,58 @@ class UserMigrationTest {
 			}
 		}
 		return vResult
+	}
+
+	/**
+	 * Crée dans [inFile] une base utilisateur de la version [inVersion] exportée par Room, puis exécute [inInserts].
+	 */
+	private fun createVersion(inFile: File, inVersion: Int, inInserts: List<String>) {
+		val vSchema = File("schemas/com.chessplus.data.user.UserDatabase/$inVersion.json").readText()
+		val vIdentity = Regex("\"identityHash\": \"([0-9a-f]+)\"").find(vSchema)!!.groupValues[1]
+		val vConnection = BundledSQLiteDriver().open(inFile.absolutePath)
+		createStatements(vSchema).forEach { vConnection.execSQL(it) }
+		vConnection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+		vConnection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '$vIdentity')")
+		inInserts.forEach { vConnection.execSQL(it) }
+		vConnection.execSQL("PRAGMA user_version = $inVersion")
+		vConnection.close()
+	}
+
+	/**
+	 * Vérifie qu'une base de la version 5 (sauvegarde de la v2.0.0) passe en version 6 sans perte :
+	 * progression, file de révision, puzzles du jour, et tables de l'analyse prêtes à l'emploi.
+	 */
+	@Test
+	fun migrateFromVersion5() = runBlocking<Unit> {
+		val vDirectory = Files.createTempDirectory("chessplus-migration5").toFile()
+		val vFile = File(vDirectory, "user.db")
+		try {
+			createVersion(
+				vFile, 5,
+				listOf(
+					"INSERT INTO attempt (puzzleId, playedAt, result, rated, puzzleRating, themesLow, themesHigh, mistakeCount, revealedCount, playerRatingBefore, playerRatingAfter, durationMs) " +
+						"VALUES ('00sHx', 1000, 'Failure', 1, 1760, 0, 0, 1, 0, 1500.0, 1490.0, 12000)",
+					"INSERT INTO puzzle_state (puzzleId, solved, attemptCount, failureCount, lastResult, lastPlayedAt) VALUES ('00sHx', 0, 1, 1, 'Failure', 1000)",
+					"INSERT INTO review_item (puzzleId, level, dueAt, addedAt) VALUES ('00sHx', 1, 9000, 1000)",
+					"INSERT INTO daily_puzzle (day, puzzleId, assignedAt) VALUES ('20261124', '00sHx', 900)",
+				),
+			)
+			assertEquals(5, UserBackup.validate(vFile.absolutePath), "une sauvegarde de la v2.0.0 est acceptée à l'import")
+			val vDatabase = createUserDatabase(vFile)
+			try {
+				assertEquals(listOf(12000L), vDatabase.userDao().observeAllAttempts().first().map { it.durationMs })
+				assertEquals(1, vDatabase.userDao().getReviewItem("00sHx")?.level)
+				assertEquals("00sHx", vDatabase.userDao().getDailyPuzzle("20261124")?.puzzleId)
+				assertEquals(emptyList(), vDatabase.analysisDao().observeGames().first())
+				vDatabase.analysisDao().insertSolved(RetrySolvedEntity(1L, 3, 2000L))
+				assertEquals(listOf(3), vDatabase.analysisDao().getSolvedMoves(1L))
+			} finally {
+				vDatabase.close()
+			}
+			assertEquals(UserDatabase.kVersion, UserBackup.validate(vFile.absolutePath))
+		} finally {
+			vDirectory.deleteRecursively()
+		}
 	}
 
 	/** Vérifie qu'une base de la version 1 garde ses tentatives et reçoit les nouvelles colonnes. */

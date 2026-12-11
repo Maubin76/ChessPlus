@@ -74,4 +74,11 @@ sealed interface GameMode {
 
 	/** Défi Survie ou Rush : score à part, sans effet sur la cote ni sur l'historique. */
 	data class Challenge(val kind: ChallengeKind) : GameMode
+
+	/**
+	 * Mes erreurs : les gaffes, erreurs et occasions manquées du joueur dans ses parties analysées,
+	 * sans effet sur le classement. Limité à la partie [gameId] depuis l'écran d'analyse, où le camp du
+	 * joueur [white] est connu ; sinon toutes les parties, camp donné par le pseudo Chess.com.
+	 */
+	data class MyErrors(val gameId: Long? = null, val white: Boolean? = null) : GameMode
 }

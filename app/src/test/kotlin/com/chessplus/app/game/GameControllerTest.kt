@@ -166,8 +166,10 @@ class GameControllerTest {
 		inRushDurationMs: Long = ChallengeRun.kRushDurationMs,
 		inPreferences: GamePreferences = GamePreferences.kDefault,
 		inDaily: DailyStore = DailyStore.kNone,
+		inMistakes: MistakeStore = MistakeStore.kNone,
 	) = GameController(
 		this, inMode, defaultChessRules(), inPuzzles, inProgress, inSessions, inChallenges, clock = { 42L }, preferences = inPreferences, daily = inDaily,
+		mistakes = inMistakes,
 		opponentDelayMs = 0, startDelayMs = 0, wrongMoveDelayMs = 0, challengeNextDelayMs = 0, solutionDelayMs = 0, rushDurationMs = inRushDurationMs,
 		autoNextDelayMs = 0,
 	)
@@ -192,6 +194,86 @@ class GameControllerTest {
 		override var autoNext: Boolean = false,
 		override var difficultyOffset: Int = 0,
 	) : GamePreferences
+
+	/**
+	 * Erreurs en mémoire pour le mode « Mes erreurs », avec un juge qui accepte les coups de [accepted].
+	 */
+	private class FakeMistakes(val items: List<MistakeItem>, val accepted: Set<Move> = emptySet()) : MistakeStore {
+		/** Erreurs retrouvées. */
+		val solved = mutableListOf<String>()
+
+		/** Coups soumis au juge. */
+		val judged = mutableListOf<Move>()
+
+		/** Prochaine erreur pas encore retrouvée ni proposée. */
+		override suspend fun next(inServed: Set<String>): MistakeItem? = items.firstOrNull { it.puzzle.id !in inServed && it.puzzle.id !in solved }
+
+		/** Juge : accepte les coups prévus. */
+		override suspend fun judge(inPuzzleId: String, inMove: Move): Boolean {
+			judged.add(inMove)
+			return inMove in accepted
+		}
+
+		/** Note une erreur retrouvée. */
+		override suspend fun markSolved(inPuzzleId: String) {
+			solved.add(inPuzzleId)
+		}
+	}
+
+	/**
+	 * Erreur après 1. e4 e5 2. Nf3 (les noirs ont joué f6) : meilleur coup Nc6, deuxième ligne d6 acceptée.
+	 */
+	private fun mistake(inId: String) = MistakeItem(
+		Puzzle(inId, "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", Move.listFromUci("g1f3 b8c6"), 0, ThemeSet.kEmpty, setOf(Move.fromUci("d7d6"))),
+		2, "f6", com.chessplus.analysis.review.MoveClass.Mistake,
+	)
+
+	/**
+	 * Vérifie le mode « Mes erreurs » : en-tête de l'erreur, meilleur coup retrouvé, rien dans la
+	 * progression, deuxième ligne acceptée sans le juge, coup jugé bon ou mauvais par le moteur, fin de liste.
+	 */
+	@Test
+	fun myErrors() = runBlocking<Unit> {
+		val vProgress = FakeProgress()
+		val vMistakes = FakeMistakes(listOf(mistake("e1"), mistake("e2"), mistake("e3"), mistake("e4")), accepted = setOf(Move.fromUci("g8f6")))
+		val vController = controller(FakePuzzles(emptyList()), vProgress, inMode = GameMode.MyErrors(), inMistakes = vMistakes)
+		vController.start()
+		vController.awaitIdle()
+		val vStart = vController.state.value
+		assertEquals(MistakeUi(2, "f6", com.chessplus.analysis.review.MoveClass.Mistake), vStart.mistake)
+		assertNull(vStart.puzzleRating, "pas de classement pour une erreur")
+		assertEquals(Color.Black, vStart.sideToMove)
+		assertTrue(vStart.isMistakes && vStart.sessionRecap)
+		assertEquals(Move.fromUci("g1f3"), vStart.lastMove, "le coup de l'adversaire dans la partie est rejoué")
+		// 1. Meilleur coup.
+		vController.tapMove("b8", "c6")
+		assertIs<GameHeader.Finished>(vController.state.value.header)
+		assertEquals(listOf("e1"), vMistakes.solved)
+		// 2. Deuxième ligne du moteur : acceptée sans le juge.
+		vController.onNext()
+		vController.awaitIdle()
+		vController.tapMove("d7", "d6")
+		assertEquals(true, (vController.state.value.header as GameHeader.Finished).success)
+		assertEquals(emptyList(), vMistakes.judged)
+		// 3. Coup inattendu jugé bon par le moteur.
+		vController.onNext()
+		vController.awaitIdle()
+		vController.tapMove("g8", "f6")
+		assertEquals(listOf(Move.fromUci("g8f6")), vMistakes.judged)
+		assertEquals(true, (vController.state.value.header as GameHeader.Finished).success)
+		assertEquals(Move.fromUci("g8f6"), vController.state.value.lastMove)
+		// 4. Coup jugé mauvais : erreur, l'erreur n'est pas retrouvée.
+		vController.onNext()
+		vController.awaitIdle()
+		vController.tapMove("a7", "a6")
+		assertEquals(GameHeader.Wrong, vController.state.value.header)
+		assertEquals(listOf("e1", "e2", "e3"), vMistakes.solved)
+		vController.onSkip()
+		vController.awaitIdle()
+		assertEquals(GameHeader.NoPuzzle, vController.state.value.header, "chaque erreur revient une fois au plus par session")
+		assertEquals(SessionTally(3, 1, 0, null).copy(averageDurationMs = vController.state.value.tally.averageDurationMs), vController.state.value.tally)
+		assertEquals(emptyList(), vProgress.records, "rien dans la progression ni le classement")
+	}
 
 	/**
 	 * Retourne des copies de [kMateIn2] d'identifiants différents, pour enchaîner les problèmes d'un défi.

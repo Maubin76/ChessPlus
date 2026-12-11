@@ -44,10 +44,30 @@
 	<string name="set_theme_dark">Sombre</string>
 
 	<!-- À propos -->
+	<string name="set_section_analysis">Analyse</string>
+	<string name="set_chesscom">Pseudo Chess.com</string>
+	<string name="set_chesscom_none">Aucun</string>
+	<string name="set_chesscom_detail">Tes dernières parties et ton côté de l’échiquier</string>
+	<string name="set_chesscom_dialog">Tes dernières parties s’affichent dans l’onglet Analyse, et l’échiquier se place de ton côté.</string>
+	<string name="set_auto_analysis">Analyse automatique</string>
+	<string name="set_auto_analysis_detail">Chaque nuit, tes parties des dernières 24 h sont analysées en arrière-plan.</string>
+	<string name="set_auto_analysis_need_username">Indique d’abord ton pseudo Chess.com.</string>
+	<string name="set_auto_analysis_time">Heure de l’analyse</string>
+	<string name="set_auto_battery">Batterie minimale</string>
+	<string name="set_auto_battery_detail">En dessous, l’analyse de la nuit est sautée, sauf si le téléphone est en charge.</string>
+	<string name="set_auto_battery_none">Aucune</string>
+	<string name="set_auto_analysis_allow">Autoriser l’analyse à heure fixe</string>
+	<string name="set_auto_analysis_allow_detail">Android demande ton accord : active « Alarmes et rappels » pour ChessPlus.</string>
+	<string name="set_speed_fast">Rapide</string>
+	<string name="set_speed_normal">Normal</string>
+	<string name="set_speed_deep">Approfondi</string>
+	<string name="set_speed_fast_detail">Jusqu’à 30 s pour 40 coups</string>
+	<string name="set_speed_normal_detail">Jusqu’à 1 min 20 pour 40 coups</string>
+	<string name="set_speed_deep_detail">Jusqu’à 3 min 20 pour 40 coups</string>
 	<string name="set_section_about">À propos</string>
 	<string name="set_version">Version</string>
 	<string name="set_credits">Crédits</string>
-	<string name="set_credits_detail">Puzzles : base Lichess (CC0). Pièces : cburnett, Colin M.L. Burnett (BSD). Polices : Space Grotesk, Inter, JetBrains Mono (OFL).</string>
+	<string name="set_credits_detail">Puzzles : base Lichess (CC0). Moteur d’analyse : Stockfish 19, les développeurs de Stockfish (GPLv3). Ouvertures : Lichess, chess-openings (CC0). Pièces : cburnett, Colin M.L. Burnett (BSD). Polices : Space Grotesk, Inter, JetBrains Mono (OFL).</string>
 	<string name="set_close">Fermer</string>
 	<!-- Objectif quotidien -->
 	<string name="set_section_goal">Objectif quotidien</string>

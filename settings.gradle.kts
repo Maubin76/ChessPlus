@@ -24,5 +24,6 @@ rootProject.name = "ChessPlus"
 
 include(":core")
 include(":data")
+include(":analysis")
 include(":puzzle-builder")
 include(":app")

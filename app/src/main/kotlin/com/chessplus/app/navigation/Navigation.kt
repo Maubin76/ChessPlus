@@ -11,6 +11,7 @@ import com.chessplus.app.game.Difficulty
 import com.chessplus.app.game.GameMode
 import com.chessplus.app.game.TrainingCriteria
 import com.chessplus.app.ui.components.NavTab
+import com.chessplus.core.chesscom.GameKind
 import com.chessplus.core.model.Theme
 import com.chessplus.core.model.ThemeSet
 
@@ -41,6 +42,12 @@ sealed interface Destination {
 
 	/** Écran de jeu dans un mode donné. */
 	data class Game(val mode: GameMode) : Destination
+
+	/** Onglet Analyse : dernières parties Chess.com, autre partie, parties analysées. */
+	data object AnalysisHome : Destination
+
+	/** Analyse d'une partie Chess.com d'identifiant [gameId] ; [kind] sert à la télécharger de nouveau. */
+	data class Analysis(val gameId: Long, val kind: GameKind?) : Destination
 }
 
 /**
@@ -48,6 +55,7 @@ sealed interface Destination {
  */
 fun Destination.tab(): NavTab? = when (this) {
 	Destination.Home -> NavTab.Home
+	Destination.AnalysisHome -> NavTab.Analysis
 	Destination.Stats -> NavTab.Stats
 	Destination.Settings -> NavTab.Settings
 	else -> null
@@ -71,11 +79,14 @@ object DestinationCodec {
 		is Destination.ThemeStats -> "themestats$kSeparator${inDestination.theme.key}"
 		Destination.Settings -> "settings"
 		Destination.Targeted -> "targeted"
+		Destination.AnalysisHome -> "analysis"
+		is Destination.Analysis -> "analysisgame$kSeparator${inDestination.gameId}$kSeparator${inDestination.kind?.path.orEmpty()}"
 		is Destination.Game -> when (val vMode = inDestination.mode) {
 			GameMode.Continuous -> "game${kSeparator}continuous"
 			GameMode.Review -> "game${kSeparator}review"
 			is GameMode.Replay -> "game${kSeparator}replay$kSeparator${vMode.puzzleId}"
 			is GameMode.Challenge -> "game${kSeparator}challenge$kSeparator${vMode.kind.key}"
+			is GameMode.MyErrors -> listOf("game", "mistakes", vMode.gameId?.toString().orEmpty(), vMode.white?.toString().orEmpty()).joinToString(kSeparator)
 			is GameMode.Daily -> "game${kSeparator}daily$kSeparator${vMode.day}$kSeparator${vMode.puzzleId}"
 			is GameMode.Targeted -> listOf(
 				"game", "targeted", vMode.criteria.themes.low, vMode.criteria.themes.high, vMode.criteria.difficulty.name,
@@ -97,12 +108,15 @@ object DestinationCodec {
 			"themestats" -> Theme.fromKey(vParts[1])?.let { Destination.ThemeStats(it) }
 			"settings" -> Destination.Settings
 			"targeted" -> Destination.Targeted
+			"analysis" -> Destination.AnalysisHome
+			"analysisgame" -> Destination.Analysis(vParts[1].toLong(), GameKind.entries.firstOrNull { it.path == vParts.getOrNull(2) })
 			"game" -> when (vParts[1]) {
 				"continuous" -> Destination.Game(GameMode.Continuous)
 				"review" -> Destination.Game(GameMode.Review)
 				"replay" -> Destination.Game(GameMode.Replay(vParts[2]))
 				"daily" -> Destination.Game(GameMode.Daily(vParts[2], vParts[3]))
 				"challenge" -> ChallengeKind.entries.firstOrNull { it.key == vParts[2] }?.let { Destination.Game(GameMode.Challenge(it)) }
+				"mistakes" -> Destination.Game(GameMode.MyErrors(vParts.getOrNull(2)?.toLongOrNull(), vParts.getOrNull(3)?.toBooleanStrictOrNull()))
 				"targeted" -> Destination.Game(
 					GameMode.Targeted(
 						TrainingCriteria(ThemeSet(vParts[2].toLong(), vParts[3].toLong()), Difficulty.valueOf(vParts[4]), vParts[5].toInt()..vParts[6].toInt())
@@ -195,6 +209,7 @@ class NavigationViewModel(private val savedState: SavedStateHandle) : ViewModel(
 	fun selectTab(inTab: NavTab) {
 		val vTarget = when (inTab) {
 			NavTab.Home -> Destination.Home
+			NavTab.Analysis -> Destination.AnalysisHome
 			NavTab.Stats -> Destination.Stats
 			NavTab.Settings -> Destination.Settings
 		}
