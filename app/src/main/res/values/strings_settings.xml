@@ -49,6 +49,12 @@
 	<string name="set_chesscom_none">Aucun</string>
 	<string name="set_chesscom_detail">Tes dernières parties et ton côté de l’échiquier</string>
 	<string name="set_chesscom_dialog">Tes dernières parties s’affichent dans l’onglet Analyse, et l’échiquier se place de ton côté.</string>
+	<string name="set_auto_analysis">Analyse automatique</string>
+	<string name="set_auto_analysis_detail">Chaque nuit, tes parties des dernières 24 h sont analysées en arrière-plan.</string>
+	<string name="set_auto_analysis_need_username">Indique d’abord ton pseudo Chess.com.</string>
+	<string name="set_auto_analysis_time">Heure de l’analyse</string>
+	<string name="set_auto_analysis_allow">Autoriser l’analyse à heure fixe</string>
+	<string name="set_auto_analysis_allow_detail">Android demande ton accord : active « Alarmes et rappels » pour ChessPlus.</string>
 	<string name="set_speed_fast">Rapide</string>
 	<string name="set_speed_normal">Normal</string>
 	<string name="set_speed_deep">Approfondi</string>

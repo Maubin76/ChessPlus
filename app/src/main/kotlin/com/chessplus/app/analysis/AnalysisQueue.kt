@@ -126,9 +126,10 @@ interface AnalysisQueueHost {
 
 	/**
 	 * Appelé quand la file se vide après avoir analysé [inCount] parties, dont au moins une qui n'était
-	 * pas affichée à la fin de son analyse (notification « Analyses terminées »).
+	 * pas affichée à la fin de son analyse (notification « Analyses terminées ») ; [inQuiet] vaut vrai si
+	 * toutes les parties de la série venaient de l'analyse automatique (notification silencieuse).
 	 */
-	fun onBatchDone(inCount: Int)
+	fun onBatchDone(inCount: Int, inQuiet: Boolean)
 }
 
 /**
@@ -166,6 +167,9 @@ class AnalysisQueue(private val scope: CoroutineScope, private val host: Analysi
 	/** Parties terminées dans la série alors qu'elles n'étaient pas affichées. */
 	private var unfocusedDone = 0
 
+	/** Vrai si la série en cours contient une partie demandée par le joueur (pas seulement l'analyse automatique). */
+	private var loudInBatch = false
+
 	/** Vrai si la partie en cours a été interrompue par [enqueue] pour être reprise ensuite. */
 	@Volatile
 	private var preempted = false
@@ -173,9 +177,11 @@ class AnalysisQueue(private val scope: CoroutineScope, private val host: Analysi
 	/**
 	 * Ajoute une partie à la file, sans effet si elle y est déjà. En tête ([inFront], partie affichée),
 	 * elle passe devant les autres ; si une autre partie est en cours, celle-ci est interrompue et reprise juste après.
+	 * [inQuiet] marque une partie de l'analyse automatique (fin de série annoncée sans bruit).
 	 */
 	@Synchronized
-	fun enqueue(inGame: Game, inFront: Boolean = false) {
+	fun enqueue(inGame: Game, inFront: Boolean = false, inQuiet: Boolean = false) {
+		if (!inQuiet) loudInBatch = true
 		val vState = mutableState.value
 		if (vState.current?.game?.id == inGame.id) return
 		val vQueued = vState.pending.any { it.id == inGame.id }
@@ -259,11 +265,12 @@ class AnalysisQueue(private val scope: CoroutineScope, private val host: Analysi
 	 * la série (sous le verrou, pour qu'un ajout simultané relance une nouvelle boucle) et retourne null.
 	 */
 	private fun takeNext(): Game? {
-		var vEnd: Pair<Engine?, Int>? = null
+		var vEnd: Triple<Engine?, Int, Boolean>? = null
 		val vGame = synchronized(this) {
 			val vNext = mutableState.value.pending.firstOrNull()
 			if (vNext == null) {
-				vEnd = engine to endBatch()
+				val vQuiet = !loudInBatch
+				vEnd = Triple(engine, endBatch(), vQuiet)
 				engine = null
 				engineThreads = 0
 				worker = null
@@ -274,9 +281,9 @@ class AnalysisQueue(private val scope: CoroutineScope, private val host: Analysi
 			}
 			vNext
 		}
-		vEnd?.let { (vEngine, vDone) ->
+		vEnd?.let { (vEngine, vDone, vQuiet) ->
 			vEngine?.close()
-			if (vDone > 0) host.onBatchDone(vDone)
+			if (vDone > 0) host.onBatchDone(vDone, vQuiet)
 		}
 		return vGame
 	}
@@ -303,6 +310,7 @@ class AnalysisQueue(private val scope: CoroutineScope, private val host: Analysi
 		val vDone = mutableState.value.batchDone
 		val vAnnounce = if (unfocusedDone > 0) vDone else 0
 		unfocusedDone = 0
+		loudInBatch = false
 		mutableState.update { it.copy(batchDone = 0, batchTotal = 0) }
 		return vAnnounce
 	}

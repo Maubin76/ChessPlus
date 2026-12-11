@@ -102,29 +102,30 @@ fun RealHomeDailySolvedLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 fun RealSettingsShot() = ChessPlusTheme { SettingsContent(Settings(), {}, "1.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}) }
 
 /** Page de réglages entière (jusqu'à « À propos »), en clair et en sombre. */
-private const val kSettingsDevice = "spec:width=384dp,height=1850dp,dpi=450"
+private const val kSettingsDevice = "spec:width=384dp,height=2080dp,dpi=450"
 
 /** Page de réglages entière en grande police. */
-private const val kSettingsLargeDevice = "spec:width=384dp,height=2250dp,dpi=450"
+private const val kSettingsLargeDevice = "spec:width=384dp,height=2400dp,dpi=450"
 
-/** Réglages entiers : essai du moteur terminé dans « À propos ». */
+/** Réglages entiers : analyse automatique activée sans l'autorisation « Alarmes et rappels », essai du moteur terminé dans « À propos ». */
 @PreviewTest
 @Preview(name = "ClairLong", device = kSettingsDevice, showSystemUi = false, uiMode = Configuration.UI_MODE_NIGHT_NO or Configuration.UI_MODE_TYPE_NORMAL)
 @Preview(name = "SombreLong", device = kSettingsDevice, showSystemUi = false, uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL)
 @Composable
 fun RealSettingsFullShot() = ChessPlusTheme {
 	SettingsContent(
-		Settings(), {}, "3.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {},
+		Settings(chessComUsername = "Morphy", autoAnalysis = true), {}, "3.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {},
 		inEngine = EngineCheckUi.Done(depth = 20, durationMs = 1_340, bestMove = "e4", threads = 7),
+		inAlarmsAllowed = false,
 	)
 }
 
-/** Réglages entiers en grande police : essai du moteur en cours. */
+/** Réglages entiers en grande police : analyse automatique activée, essai du moteur en cours. */
 @PreviewTest
 @Preview(name = "Grande police", device = kSettingsLargeDevice, showSystemUi = false, fontScale = 1.3f)
 @Composable
 fun RealSettingsFullLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
-	SettingsContent(Settings(), {}, "3.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}, inEngine = EngineCheckUi.Running)
+	SettingsContent(Settings(chessComUsername = "Morphy", autoAnalysis = true), {}, "3.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}, inEngine = EngineCheckUi.Running)
 }
 
 /** Réglages avec le thème d'échiquier Bois. */

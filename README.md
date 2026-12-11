@@ -95,6 +95,9 @@ Touche une partie, colle un lien, ou partage-la directement depuis l'application
   l'évaluation tout au long de la partie.
 - **En arrière-plan** : mets plusieurs parties dans la file ou touche « Tout analyser »,
   puis fais des puzzles en attendant. Une notification te prévient quand tout est prêt.
+- **Pendant la nuit** : choisis une heure, et chaque nuit tes parties des dernières
+  24 heures sont téléchargées et analysées sans que tu t'en rendes compte. Au réveil,
+  tout est prêt.
 - **Mes erreurs** : les positions où tu t'es trompé reviennent comme des puzzles. Trouve
   le meilleur coup, ou un coup presque aussi bon, jusqu'à ne plus te tromper.
 
@@ -130,7 +133,7 @@ Touche une partie, colle un lien, ou partage-la directement depuis l'application
 | **Difficulté** | Plus facile, normale ou plus dure que ton classement |
 | **Apparence** | Thème clair ou sombre, ou celui du téléphone ; grandes polices prises en charge |
 | **Sauvegarde** | Export de toute ta progression dans un fichier, import sur un autre téléphone |
-| **Analyse** | Pseudo Chess.com et vitesse de l'analyse (Rapide, Normal, Approfondi) |
+| **Analyse** | Pseudo Chess.com, analyse automatique chaque nuit à l'heure de ton choix, vitesse de l'analyse (Rapide, Normal, Approfondi) |
 | **Premier lancement** | Choisis ton niveau, ou saisis directement ton classement |
 
 ## Installation

@@ -2,6 +2,7 @@ package com.chessplus.app.settings
 
 import android.content.Context
 import com.chessplus.analysis.review.AnalysisSpeed
+import com.chessplus.app.analysis.AutoAnalysis
 import com.chessplus.app.goal.DailyGoal
 import com.chessplus.app.ui.board.PieceStyle
 import com.chessplus.app.ui.theme.BoardTheme
@@ -51,6 +52,8 @@ enum class PuzzleDifficulty(val offset: Int) {
  * @property reminderMinutes heure du rappel, en minutes depuis minuit.
  * @property chessComUsername pseudo Chess.com du joueur (ses dernières parties, son camp dans l'analyse), vide si inconnu.
  * @property analysisSpeed vitesse de l'analyse des parties.
+ * @property autoAnalysis analyse automatique, chaque nuit, des parties Chess.com des dernières 24 heures.
+ * @property autoAnalysisMinutes heure de l'analyse automatique, en minutes depuis minuit.
  */
 data class Settings(
 	val themeMode: ThemeMode = ThemeMode.System,
@@ -67,6 +70,8 @@ data class Settings(
 	val reminderMinutes: Int = DailyGoal.kDefaultReminderMinutes,
 	val chessComUsername: String = "",
 	val analysisSpeed: AnalysisSpeed = AnalysisSpeed.Normal,
+	val autoAnalysis: Boolean = false,
+	val autoAnalysisMinutes: Int = AutoAnalysis.kDefaultMinutes,
 )
 
 /**
@@ -104,6 +109,8 @@ class SettingsStore(context: Context) {
 			.putInt(kReminderMinutesKey, vNew.reminderMinutes)
 			.putString(kChessComUsernameKey, vNew.chessComUsername.trim())
 			.putString(kAnalysisSpeedKey, vNew.analysisSpeed.name)
+			.putBoolean(kAutoAnalysisKey, vNew.autoAnalysis)
+			.putInt(kAutoAnalysisMinutesKey, vNew.autoAnalysisMinutes)
 			.apply()
 		mutableSettings.value = vNew
 	}
@@ -128,6 +135,8 @@ class SettingsStore(context: Context) {
 			reminderMinutes = preferences.getInt(kReminderMinutesKey, vDefaults.reminderMinutes),
 			chessComUsername = preferences.getString(kChessComUsernameKey, null) ?: vDefaults.chessComUsername,
 			analysisSpeed = runCatching { AnalysisSpeed.valueOf(preferences.getString(kAnalysisSpeedKey, null) ?: "") }.getOrDefault(vDefaults.analysisSpeed),
+			autoAnalysis = preferences.getBoolean(kAutoAnalysisKey, vDefaults.autoAnalysis),
+			autoAnalysisMinutes = preferences.getInt(kAutoAnalysisMinutesKey, vDefaults.autoAnalysisMinutes),
 		)
 	}
 
@@ -176,5 +185,11 @@ class SettingsStore(context: Context) {
 
 		/** Clé de la vitesse d'analyse. */
 		private const val kAnalysisSpeedKey = "analysisSpeed"
+
+		/** Clé de l'analyse automatique. */
+		private const val kAutoAnalysisKey = "autoAnalysis"
+
+		/** Clé de l'heure de l'analyse automatique. */
+		private const val kAutoAnalysisMinutesKey = "autoAnalysisMinutes"
 	}
 }

@@ -339,7 +339,7 @@ class AppContainer(private val context: Context) {
 				override suspend fun save(inGame: Game, inAnalysis: List<PositionAnalysis>, inReview: GameReview) =
 					analysisRepository().save(inGame, inAnalysis, inReview, System.currentTimeMillis())
 				override fun onActive() = AnalysisService.start(context)
-				override fun onBatchDone(inCount: Int) = AnalysisService.notifyDone(context, inCount)
+				override fun onBatchDone(inCount: Int, inQuiet: Boolean) = AnalysisService.notifyDone(context, inCount, inQuiet)
 			},
 		)
 	}

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Manifeste de ChessPlus : puzzles hors connexion ; permissions : Internet pour Chess.com seulement
-     (analyse des parties), service au premier plan pour la file d'analyse, le rappel de l'objectif
-     quotidien (notification, et reprogrammation de l'alarme au démarrage du téléphone) et la
-     vibration du jeu. -->
+     (analyse des parties), service au premier plan et verrou de réveil pour la file d'analyse, alarme
+     exacte pour l'analyse automatique de la nuit (autorisation « Alarmes et rappels », accordée par
+     le joueur), le rappel de l'objectif quotidien (notification, et reprogrammation des alarmes au
+     démarrage du téléphone) et la vibration du jeu. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
 	<uses-permission android:name="android.permission.INTERNET" />
@@ -11,6 +12,8 @@
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<uses-permission android:name="android.permission.VIBRATE" />
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+	<uses-permission android:name="android.permission.WAKE_LOCK" />
+	<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
 	<application
 		android:name=".ChessPlusApplication"
@@ -59,6 +62,22 @@
 		<receiver
 			android:name=".goal.GoalReminderReceiver"
 			android:exported="false" />
+		<!-- Analyse automatique de la nuit : alarme, puis reprogrammation (redémarrage, mise à jour,
+		     changement d'heure, autorisation « Alarmes et rappels » accordée). -->
+		<receiver
+			android:name=".analysis.AutoAnalysisReceiver"
+			android:exported="false" />
+		<receiver
+			android:name=".analysis.AutoAnalysisRescheduler"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+				<action android:name="android.intent.action.TIME_SET" />
+				<action android:name="android.intent.action.TIMEZONE_CHANGED" />
+				<action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+			</intent-filter>
+		</receiver>
 		<receiver
 			android:name=".goal.GoalReminderRescheduler"
 			android:exported="false">

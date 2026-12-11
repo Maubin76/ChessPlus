@@ -2,6 +2,7 @@ package com.chessplus.app
 
 import android.app.Application
 import com.chessplus.app.analysis.AnalysisService
+import com.chessplus.app.analysis.AutoAnalysis
 import com.chessplus.app.goal.GoalReminder
 import com.chessplus.app.widget.ChessPlusWidget
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,12 @@ class ChessPlusApplication : Application() {
 				.map { it.reminder to it.reminderMinutes }
 				.distinctUntilChanged()
 				.collect { GoalReminder.schedule(this@ChessPlusApplication, container.settingsStore.settings.value) }
+		}
+		scope.launch {
+			container.settingsStore.settings
+				.map { listOf(AutoAnalysis.isEnabled(it), it.autoAnalysisMinutes) }
+				.distinctUntilChanged()
+				.collect { AutoAnalysis.schedule(this@ChessPlusApplication, container.settingsStore.settings.value) }
 		}
 	}
 }

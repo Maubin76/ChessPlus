@@ -74,6 +74,14 @@ Analyse en arrière-plan et file de parties (demandée par Mathieu le 2026-12-10
 - Tests : `AnalysisQueueTest` (ordre, partie affichée, préemption, retrait, arrêt, erreur), `UciEngineTest.setThreads` ; captures de la file (clair, sombre, grande police).
 - À vérifier sur le S24 à l'étape 6 : notification, analyse qui continue application fermée, puzzles fluides pendant l'analyse.
 
+Analyse automatique de la nuit (demandée par Mathieu le 2026-12-11 ; autorisation « Alarmes et rappels », lancement quel que soit l'état de la batterie) :
+- Réglages `autoAnalysis` et `autoAnalysisMinutes` (3 h par défaut) ; section « Analyse » : interrupteur, heure, ligne d'autorisation si elle manque.
+- `AutoAnalysis` : alarme exacte (`setExactAndAllowWhileIdle`, permission `SCHEDULE_EXACT_ALARM`), `AutoAnalysisReceiver` qui démarre le service (action `AUTO_ANALYSIS`) et programme le lendemain, `AutoAnalysisRescheduler` (redémarrage, mise à jour, changement d'heure, autorisation accordée) ; choix des parties `selectGames` (24 heures, ni analysées ni dans la file, les plus anciennes d'abord).
+- `AnalysisService` : recherche des parties avant le suivi de la file, verrou de réveil (`WAKE_LOCK`, aussi utile à l'analyse en arrière-plan écran éteint), canal discret « Analyse de la nuit ».
+- `AnalysisQueue` : parties ajoutées sans bruit (`inQuiet`), série annoncée sans bruit si elle n'en contient pas d'autres.
+- Tests : `AutoAnalysisTest`, `AnalysisQueueTest.quietBatch` ; captures des réglages (analyse automatique activée, autorisation manquante).
+- À vérifier sur le S24 à l'étape 6 : autorisation « Alarmes et rappels », analyse lancée à l'heure choisie écran éteint, notification discrète au réveil.
+
 **V2 publiée le 2026-11-24 en version 2.0.0** (fusion de `road-to-v2` dans `main`, validée par Mathieu) : nouveau design system, modes Survie, Rush et Révision, puzzle du jour avec calendrier, objectif quotidien et rappel, statistiques détaillées, revue de la solution, sons et retours haptiques, widget, export et import de la progression, suites de l'étude volumétrique (`docs/VOLUMETRIE.md`). La V1 était terminée le 2026-11-23 (release v1.0). Les travaux suivants se font sur une nouvelle branche dédiée.
 
 ## Fait

@@ -1,19 +1,13 @@
 package com.chessplus.app.settings
 
-import androidx.compose.foundation.Image
-import androidx.compose.ui.window.DialogProperties
-import com.chessplus.app.ui.board.PieceStyle
-import com.chessplus.app.ui.board.rememberPiecePainter
-import com.chessplus.core.model.Piece
-import com.chessplus.core.model.PieceType
-import com.chessplus.core.model.Color as Side
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
-import androidx.compose.runtime.rememberCoroutineScope
-import com.chessplus.app.game.DailyDays
-import kotlinx.coroutines.launch
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.Locale
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,20 +26,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,18 +48,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import com.chessplus.app.analysis.EngineCheckUi
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chessplus.analysis.review.AnalysisSpeed
 import com.chessplus.app.OfflineBaseInfo
 import com.chessplus.app.R
+import com.chessplus.app.analysis.AutoAnalysis
+import com.chessplus.app.analysis.EngineCheckUi
+import com.chessplus.app.game.DailyDays
 import com.chessplus.app.goal.DailyGoal
+import com.chessplus.app.ui.board.PieceStyle
+import com.chessplus.app.ui.board.rememberPiecePainter
 import com.chessplus.app.ui.components.FloatingNavBar
+import com.chessplus.app.ui.components.InputField
 import com.chessplus.app.ui.components.LinkRow
 import com.chessplus.app.ui.components.ListGroup
 import com.chessplus.app.ui.components.ListRow
@@ -76,8 +77,8 @@ import com.chessplus.app.ui.components.NavTab
 import com.chessplus.app.ui.components.PageTitle
 import com.chessplus.app.ui.components.PrimaryButton
 import com.chessplus.app.ui.components.RowTexts
-import com.chessplus.app.ui.components.Section
 import com.chessplus.app.ui.components.SecondaryButton
+import com.chessplus.app.ui.components.Section
 import com.chessplus.app.ui.components.SegmentedControl
 import com.chessplus.app.ui.components.SurfaceCard
 import com.chessplus.app.ui.components.ToggleRow
@@ -86,10 +87,14 @@ import com.chessplus.app.ui.components.kIconSize
 import com.chessplus.app.ui.theme.BoardTheme
 import com.chessplus.app.ui.theme.ChessPlusTheme
 import com.chessplus.app.ui.theme.kLocalDarkTheme
+import com.chessplus.core.model.Color as Side
+import com.chessplus.core.model.Piece
+import com.chessplus.core.model.PieceType
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Locale
 import kotlin.math.roundToInt
-import com.chessplus.analysis.review.AnalysisSpeed
-import com.chessplus.app.ui.components.InputField
-import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.launch
 
 /** Écart entre les sections de la page (maquette : 20 dp). */
 private const val kSectionGap = 20
@@ -138,6 +143,9 @@ private enum class SettingsDialog {
 
 	/** Pseudo Chess.com. */
 	ChessComUsername,
+
+	/** Heure de l'analyse automatique. */
+	AutoAnalysisTime,
 }
 
 /**
@@ -196,11 +204,31 @@ fun SettingsScreen(
 			inStore.update { it.copy(reminder = true) }
 		}
 	}
+	val vNotificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 	val vOnReminderChange: (Boolean) -> Unit = { inOn ->
 		if (inOn && vContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
 			vPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		} else {
 			inStore.update { it.copy(reminder = inOn) }
+		}
+	}
+	// Analyse automatique : l'autorisation « Alarmes et rappels » se donne dans un écran d'Android, relue au retour.
+	var vAlarmsAllowed by remember { mutableStateOf(AutoAnalysis.canSchedule(vContext)) }
+	LifecycleResumeEffect(Unit) {
+		vAlarmsAllowed = AutoAnalysis.canSchedule(vContext)
+		AutoAnalysis.schedule(vContext, inStore.settings.value)
+		onPauseOrDispose {}
+	}
+	val vOpenAlarmSettings = {
+		vContext.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, ("package:" + vContext.packageName).toUri()))
+	}
+	val vOnAutoAnalysisChange: (Boolean) -> Unit = { inOn ->
+		inStore.update { it.copy(autoAnalysis = inOn) }
+		when {
+			!inOn -> Unit
+			!AutoAnalysis.canSchedule(vContext) -> vOpenAlarmSettings()
+			// Notification discrète au réveil : autorisation demandée, mais facultative.
+			vContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> vNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		}
 	}
 	SettingsContent(
@@ -209,6 +237,9 @@ fun SettingsScreen(
 		inOnImport = { vBackupDialog = BackupDialog.Confirm },
 		inEngine = vEngine,
 		inOnEngineCheck = vOnEngineCheck,
+		inAlarmsAllowed = vAlarmsAllowed,
+		inOnAutoAnalysisChange = vOnAutoAnalysisChange,
+		inOnAllowAlarms = vOpenAlarmSettings,
 	)
 	when (vBackupDialog) {
 		BackupDialog.Confirm -> ConfirmImportDialog({ vBackupDialog = null }) {
@@ -251,7 +282,8 @@ private fun ConfirmImportDialog(inOnCancel: () -> Unit, inOnConfirm: () -> Unit)
 
 /**
  * Contenu des réglages, sans état métier (prévisualisable). [inBaseInfo] vaut null pendant la lecture de la base ;
- * [inEngine] est l'état de l'essai du moteur, lancé par [inOnEngineCheck].
+ * [inEngine] est l'état de l'essai du moteur, lancé par [inOnEngineCheck] ; [inAlarmsAllowed] indique si
+ * l'autorisation « Alarmes et rappels » de l'analyse automatique est accordée ([inOnAllowAlarms] ouvre son écran).
  */
 @Composable
 fun SettingsContent(
@@ -266,6 +298,9 @@ fun SettingsContent(
 	inOnImport: () -> Unit = {},
 	inEngine: EngineCheckUi = EngineCheckUi.Idle,
 	inOnEngineCheck: () -> Unit = {},
+	inAlarmsAllowed: Boolean = true,
+	inOnAutoAnalysisChange: (Boolean) -> Unit = { inOn -> inOnUpdate { it.copy(autoAnalysis = inOn) } },
+	inOnAllowAlarms: () -> Unit = {},
 ) {
 	val vColors = ChessPlusTheme.colors
 	var vDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -339,8 +374,9 @@ fun SettingsContent(
 				ListGroup(inRows = vRows)
 			}
 			Section(stringResource(R.string.set_section_analysis)) {
-				ListGroup(
-					inRows = listOf {
+				val vHasUsername = inSettings.chessComUsername.isNotBlank()
+				val vRows = mutableListOf<@Composable () -> Unit>(
+					{
 						LinkRow(
 							stringResource(R.string.set_chesscom),
 							inSettings.chessComUsername.ifEmpty { stringResource(R.string.set_chesscom_none) },
@@ -348,7 +384,23 @@ fun SettingsContent(
 							stringResource(R.string.set_chesscom_detail),
 						)
 					},
+					{
+						ToggleRow(
+							stringResource(R.string.set_auto_analysis),
+							stringResource(if (vHasUsername) R.string.set_auto_analysis_detail else R.string.set_auto_analysis_need_username),
+							inSettings.autoAnalysis && vHasUsername,
+							inOnAutoAnalysisChange,
+							inEnabled = vHasUsername,
+						)
+					},
 				)
+				if (inSettings.autoAnalysis && vHasUsername) {
+					vRows.add { LinkRow(stringResource(R.string.set_auto_analysis_time), DailyGoal.formatTime(inSettings.autoAnalysisMinutes), { vDialog = SettingsDialog.AutoAnalysisTime }) }
+					if (!inAlarmsAllowed) {
+						vRows.add { LinkRow(stringResource(R.string.set_auto_analysis_allow), null, inOnAllowAlarms, stringResource(R.string.set_auto_analysis_allow_detail)) }
+					}
+				}
+				ListGroup(inRows = vRows)
 				SegmentedControl(
 					listOf(stringResource(R.string.set_speed_fast), stringResource(R.string.set_speed_normal), stringResource(R.string.set_speed_deep)),
 					inSettings.analysisSpeed.ordinal,
@@ -409,7 +461,9 @@ fun SettingsContent(
 		SettingsDialog.Base -> InfoDialog(stringResource(R.string.set_base_dialog_title), baseDialogText(inBaseInfo), inOnDismiss = { vDialog = null })
 		SettingsDialog.Goal -> GoalDialog(inSettings.dailyGoal, { inGoal -> inOnUpdate { it.copy(dailyGoal = inGoal) } }) { vDialog = null }
 		SettingsDialog.ChessComUsername -> UsernameDialog(inSettings.chessComUsername, { inName -> inOnUpdate { it.copy(chessComUsername = inName.trim()) } }) { vDialog = null }
-		SettingsDialog.ReminderTime -> ReminderTimeDialog(inSettings.reminderMinutes, { inMinutes -> inOnUpdate { it.copy(reminderMinutes = inMinutes) } }) { vDialog = null }
+		SettingsDialog.ReminderTime -> TimeDialog(stringResource(R.string.set_reminder_time), inSettings.reminderMinutes, { inMinutes -> inOnUpdate { it.copy(reminderMinutes = inMinutes) } }) { vDialog = null }
+		SettingsDialog.AutoAnalysisTime ->
+			TimeDialog(stringResource(R.string.set_auto_analysis_time), inSettings.autoAnalysisMinutes, { inMinutes -> inOnUpdate { it.copy(autoAnalysisMinutes = inMinutes) } }) { vDialog = null }
 		null -> Unit
 	}
 }
@@ -549,15 +603,16 @@ private fun GoalDialog(inGoal: Int, inOnChoose: (Int) -> Unit, inOnDismiss: () -
 }
 
 /**
- * Choix de l'heure du rappel : sélecteur d'heure Material sur 24 heures, puis « Annuler » / « Valider ».
+ * Choix d'une heure (rappel, analyse automatique) : titre [inTitle], sélecteur d'heure Material sur 24 heures,
+ * puis « Annuler » / « Valider ».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimeDialog(inMinutes: Int, inOnChoose: (Int) -> Unit, inOnDismiss: () -> Unit) {
+private fun TimeDialog(inTitle: String, inMinutes: Int, inOnChoose: (Int) -> Unit, inOnDismiss: () -> Unit) {
 	val vState = rememberTimePickerState(initialHour = inMinutes / 60, initialMinute = inMinutes % 60, is24Hour = true)
 	Dialog(onDismissRequest = inOnDismiss) {
 		SurfaceCard {
-			Text(stringResource(R.string.set_reminder_time), style = ChessPlusTheme.typography.heading, color = ChessPlusTheme.colors.ink)
+			Text(inTitle, style = ChessPlusTheme.typography.heading, color = ChessPlusTheme.colors.ink)
 			Spacer(Modifier.height(ChessPlusTheme.spacing.space4))
 			TimePicker(vState, Modifier.align(Alignment.CenterHorizontally))
 			Row(horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {

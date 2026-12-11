@@ -84,6 +84,9 @@ class AnalysisQueueTest {
 		/** Nombres de parties annoncés par [onBatchDone]. */
 		val batches: MutableList<Int> = Collections.synchronizedList(mutableListOf())
 
+		/** Séries annoncées sans bruit (analyse automatique seulement). */
+		val quiet: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
+
 		/** Nombre d'appels à [onActive]. */
 		@Volatile
 		var actives = 0
@@ -107,8 +110,9 @@ class AnalysisQueueTest {
 			actives++
 		}
 
-		override fun onBatchDone(inCount: Int) {
+		override fun onBatchDone(inCount: Int, inQuiet: Boolean) {
 			batches.add(inCount)
+			quiet.add(inQuiet)
 		}
 	}
 
@@ -160,9 +164,30 @@ class AnalysisQueueTest {
 		awaitIdle(vQueue, vEngine)
 		assertEquals(listOf(1L, 2L), vHost.saved)
 		assertEquals(listOf(2), vHost.batches)
+		assertEquals(listOf(false), vHost.quiet)
 		assertTrue(vHost.actives >= 2)
 		assertEquals(listOf(4), vEngine.threads)
 		assertEquals(2L, vQueue.state.value.lastSavedId)
+	}
+
+	/**
+	 * Une série faite seulement de parties de l'analyse automatique est annoncée sans bruit ; une partie
+	 * demandée par le joueur rend la série suivante normale.
+	 */
+	@Test
+	fun quietBatch() = runBlocking<Unit> {
+		val vEngine = FakeEngine()
+		val vHost = FakeHost(vEngine)
+		val vQueue = AnalysisQueue(scope, vHost)
+		vQueue.enqueue(game(1), inQuiet = true)
+		vQueue.enqueue(game(2), inQuiet = true)
+		awaitIdle(vQueue, vEngine)
+		vEngine.closed = false
+		vQueue.enqueue(game(3), inQuiet = true)
+		vQueue.enqueue(game(4))
+		awaitIdle(vQueue, vEngine)
+		assertEquals(listOf(2, 2), vHost.batches)
+		assertEquals(listOf(true, false), vHost.quiet)
 	}
 
 	/**

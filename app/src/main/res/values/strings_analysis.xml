@@ -88,11 +88,15 @@
 	<string name="queue_channel_progress_detail">Avancement de l’analyse de tes parties, pendant le calcul.</string>
 	<string name="queue_channel_done">Analyses terminées</string>
 	<string name="queue_channel_done_detail">Un message quand toutes les parties demandées sont analysées.</string>
+	<string name="queue_channel_auto_done">Analyse de la nuit</string>
+	<string name="queue_channel_auto_done_detail">Un message discret au réveil quand l’analyse automatique de tes parties est terminée.</string>
 	<string name="queue_progress_title">Analyse des parties</string>
 	<string name="queue_progress_text">Partie %1$d/%2$d · %3$s – %4$s</string>
 	<string name="queue_progress_waiting">Préparation…</string>
 	<string name="queue_stop">Arrêter</string>
 	<string name="queue_done_title">Analyses terminées</string>
+	<string name="queue_auto_done_title">Analyse de la nuit terminée</string>
+	<string name="queue_auto_fetching">Recherche de tes dernières parties…</string>
 	<plurals name="queue_done_text">
 		<item quantity="one">%d partie analysée, prête à revoir</item>
 		<item quantity="other">%d parties analysées, prêtes à revoir</item>
