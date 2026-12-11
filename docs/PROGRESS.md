@@ -13,7 +13,7 @@
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
 | 5 | Mode de jeu « Mes erreurs » | faite, à valider |
 | 6 | Vérification complète, test sur le téléphone avec accord | à faire |
-| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | à faire |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | en partie : README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; restent version 3.0, fusion et archivage |
 
 Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-analyse` dans `main`, pas avant.
 
