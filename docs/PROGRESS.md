@@ -1,6 +1,6 @@
 # Avancement de ChessPlus
 
-## Phase en cours
+## Fusion d'AnalyzePlus (v3), publiée en 3.0.0
 
 **Fusion d'AnalyzePlus (v3)**, commencée le 2026-12-10 sur la branche `fusion-analyse` : ChessPlus reçoit l'analyse des parties Chess.com avec Stockfish. Plan et décisions de Mathieu : [PLAN-FUSION.md](PLAN-FUSION.md) (copie du plan d'AnalyzePlus, commit `ca598cf`). Chaque étape se termine par une validation de Mathieu ; rien n'est fusionné dans `main` sans son accord (toute mise à jour de `main` publie une release).
 
@@ -12,10 +12,10 @@
 | 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, validée le 2026-12-10 |
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
 | 5 | Mode de jeu « Mes erreurs » | faite, validée le 2026-12-11 |
-| 6 | Vérification complète, test sur le téléphone avec accord | à faire |
-| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | en partie : README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; restent version 3.0, fusion et archivage |
+| 6 | Vérification complète, test sur le téléphone avec accord | faite, validée le 2026-12-11 (build complet vert, test sur le S24 par Mathieu) |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; reste l'archivage d'AnalyzePlus |
 
-Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-analyse` dans `main`, pas avant.
+Version : `chessplus.version` passée à 3.0.0 (trois nombres, comme 2.0.0 ; le plan disait « 3.0 ») et `chessplus.versionCode` à 4 juste avant la fusion de `fusion-analyse` dans `main`.
 
 Étape 1 (2026-12-10) :
 - Tâche Gradle `downloadStockfish` reprise d'AnalyzePlus : archive officielle `sf_19` Android ARM64, empreinte SHA-256 vérifiée, gardée dans `~/.gradle/caches/chessplus/stockfish` ; binaire installé comme `lib/arm64-v8a/libstockfish.so` (`useLegacyPackaging`, extrait sur le téléphone), licence dans `assets/stockfish-license.txt`. APK release : 106 Mo (27 Mo avant).
