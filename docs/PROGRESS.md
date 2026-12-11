@@ -21,7 +21,7 @@ Version : `chessplus.version` passe à 3.0 juste avant la fusion de `fusion-anal
 - Tâche Gradle `downloadStockfish` reprise d'AnalyzePlus : archive officielle `sf_19` Android ARM64, empreinte SHA-256 vérifiée, gardée dans `~/.gradle/caches/chessplus/stockfish` ; binaire installé comme `lib/arm64-v8a/libstockfish.so` (`useLegacyPackaging`, extrait sur le téléphone), licence dans `assets/stockfish-license.txt`. APK release : 106 Mo (27 Mo avant).
 - Module `:analysis` créé dès cette étape avec la partie moteur seulement (`Score`, `Engine`, `UciInfo` en commonMain, `UciEngine` en jvmShared) et ses tests (8 repris d'AnalyzePlus, plus un test facultatif avec le vrai Stockfish, variable `STOCKFISH_COMMAND`, binaire Windows natif). Le reste du code d'analyse arrive à l'étape 2. `kStandardFen` ajouté à `:core`.
 - Essai du moteur dans Réglages › À propos (« Moteur d'analyse ») : analyse de la position de départ à la profondeur 20, avec la durée, le meilleur coup et le nombre de cœurs ; « Indisponible sur cet appareil » sans binaire ARM64. Stockfish cité dans les crédits.
-- CI : archive de Stockfish en cache ; les push sur `fusion-analyse` lancent les tests et le test de fumée sur émulateur (le job de version, donc la release, reste réservé à `main`).
+- CI : archive de Stockfish en cache. Depuis le 2026-12-11 (demande de Mathieu), elle ne se déclenche plus que sur `main` : les push sur `fusion-analyse` ne la lancent plus (vérification locale par `./gradlew build`, lancement manuel possible depuis l'onglet Actions).
 - Essai sur le Galaxy S24 par Mathieu : Stockfish démarre, profondeur 20 en 1,7 s depuis la position de départ.
 
 Étape 2 (2026-12-10) :

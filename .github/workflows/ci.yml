@@ -1,8 +1,8 @@
-# Intégration continue (même organisation que PatrimoinePlus) : à chaque push sur main ou sur
-# fusion-analyse, lance tous les tests JVM (:core, :data, :analysis, :puzzle-builder, :app) puis
-# construit l'APK debug. Les rapports de tests sont joints à l'exécution en cas d'échec. Les autres
-# branches de travail ne la déclenchent pas ; elle reste lançable à la main depuis l'onglet Actions
-# (workflow_dispatch). Seul main publie une release.
+# Intégration continue (même organisation que PatrimoinePlus) : à chaque push sur main, lance tous
+# les tests JVM (:core, :data, :analysis, :puzzle-builder, :app) puis construit l'APK debug. Les
+# rapports de tests sont joints à l'exécution en cas d'échec. Les branches de travail ne la
+# déclenchent pas (choix de Mathieu le 2026-12-11) ; elle reste lançable à la main depuis l'onglet
+# Actions (workflow_dispatch). Seul main publie une release.
 #
 # La base des problèmes (app/src/main/assets/puzzles.db) n'est pas versionnée : les jobs qui
 # produisent un APK release la génèrent à partir du CSV Lichess, téléchargé une fois par mois
@@ -27,8 +27,7 @@ name: CI
 
 on:
   push:
-    # fusion-analyse : tests et test de fumée seulement (le job de version, et donc la release, est réservé à main).
-    branches: [main, fusion-analyse]
+    branches: [main]
   workflow_dispatch:
 
 # Exécutions à la suite, sans en interrompre une : une release coupée en plein milieu
