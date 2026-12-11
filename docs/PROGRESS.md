@@ -11,7 +11,7 @@
 | 2 | Module `:analysis` (code d'analyse adapté à `core.model`), remplacement d'`org.json`, calibrage identique (3,6 et 6,1 points) | faite, validée le 2026-12-10 |
 | 3 | Base utilisateur v6 (parties analysées, erreurs retrouvées), migration 5 → 6, sauvegarde, réglages | faite, validée le 2026-12-10 |
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
-| 5 | Mode de jeu « Mes erreurs » | faite, à valider |
+| 5 | Mode de jeu « Mes erreurs » | faite, validée le 2026-12-11 |
 | 6 | Vérification complète, test sur le téléphone avec accord | à faire |
 | 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | en partie : README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; restent version 3.0, fusion et archivage |
 

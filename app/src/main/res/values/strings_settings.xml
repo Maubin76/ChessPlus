@@ -58,7 +58,7 @@
 	<string name="set_section_about">À propos</string>
 	<string name="set_version">Version</string>
 	<string name="set_credits">Crédits</string>
-	<string name="set_credits_detail">Puzzles : base Lichess (CC0). Moteur d’analyse : Stockfish 19, les développeurs de Stockfish (GPLv3). Pièces : cburnett, Colin M.L. Burnett (BSD). Polices : Space Grotesk, Inter, JetBrains Mono (OFL).</string>
+	<string name="set_credits_detail">Puzzles : base Lichess (CC0). Moteur d’analyse : Stockfish 19, les développeurs de Stockfish (GPLv3). Ouvertures : Lichess, chess-openings (CC0). Pièces : cburnett, Colin M.L. Burnett (BSD). Polices : Space Grotesk, Inter, JetBrains Mono (OFL).</string>
 	<string name="set_close">Fermer</string>
 	<!-- Objectif quotidien -->
 	<string name="set_section_goal">Objectif quotidien</string>
