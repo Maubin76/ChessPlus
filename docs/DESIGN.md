@@ -147,10 +147,11 @@ La famille « Évaluation et origine » s'ajoute aux cinq familles validées pou
 | **Longueur** (4) | Un coup (`oneMove`), Court (`short`), Long (`long`), Très long (`veryLong`) |
 | **Évaluation et origine** (6) | Avantage (`advantage`), Gain décisif (`crushing`), Égalisation (`equality`), Partie de maître (`master`), Maître contre maître (`masterVsMaster`), Super grand maître (`superGM`) |
 
-## Icône de l'application (validée le 2026-11-23)
+## Icône de l'application (validée le 2026-12-11)
 
-- Proposition 9 « Halo » (`docs/design/icones/icone-09.png`) : fond en dégradé radial vert (`#4FA06B` au centre, `#1F4D33` au bord), cavalier cburnett blanc au contour vert foncé (`#1E4A2E`) avec une ombre douce, roi et dame en silhouettes vertes (`#2E6B48`) inclinées de 12° vers l'extérieur.
-- Icône adaptative (`res/mipmap-anydpi/ic_launcher.xml`) : fond et premier plan en PNG pour chaque densité, contenu dans la zone visible de 72 dp ; calque monochrome (silhouette du cavalier) pour les icônes à thème d'Android.
+- « Ombre longue » (`docs/design/icones/icone-ombre-longue.png`, source `icone-ombre-longue.svg`), qui remplace « Halo » (2026-11-23), jugée trop « cheap » par Mathieu : cavalier géométrique en buste dessiné pour l'icône (regard à gauche, sans socle), crème `#F4F2EE`, œil et crinière en creux ; ombre plate à 45° en vert sombre `#16574A` jusqu'au bord ; fond uni vert d'accent `#1F6F5C`. Aplats seulement, sans dégradé ni contour, conformément au design system.
+- Cheminement : six pistes (`nouvelles-pistes.png`), piste A « Émeraude » retenue, puis vingt styles de A (`styles-A.png`), style 14 retenu ; `declinaisons-A.png` garde les déclinaisons de couleur écartées.
+- Icône adaptative (`res/mipmap-anydpi/ic_launcher.xml`) : fond, premier plan (ombre et cavalier) et calque monochrome (silhouette évidée, pour les icônes à thème d'Android) en PNG pour chaque densité, générés par `python ci/icone.py` (rendu par Edge sans fenêtre) ; cavalier dans la zone visible de 72 dp. Le logo du README (`docs/images/logo.png`) en est tiré par `python ci/vitrines.py`.
 
 ## Échiquier et pièces (validé le 2026-11-20)
 
