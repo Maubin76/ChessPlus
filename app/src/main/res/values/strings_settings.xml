@@ -65,6 +65,10 @@
 	<string name="set_speed_normal_detail">Jusqu’à 1 min 20 pour 40 coups</string>
 	<string name="set_speed_deep_detail">Jusqu’à 3 min 20 pour 40 coups</string>
 	<string name="set_section_about">À propos</string>
+	<string name="set_section_updates">Mises à jour</string>
+	<string name="set_updates_auto">Vérifier au démarrage</string>
+	<string name="set_updates_auto_detail">Cherche une nouvelle version sur GitHub à l’ouverture de l’application.</string>
+	<string name="set_updates_check">Vérifier maintenant</string>
 	<string name="set_version">Version</string>
 	<string name="set_credits">Crédits</string>
 	<string name="set_credits_detail">Puzzles : base Lichess (CC0). Moteur d’analyse : Stockfish 19, les développeurs de Stockfish (GPLv3). Ouvertures : Lichess, chess-openings (CC0). Pièces : cburnett, Colin M.L. Burnett (BSD). Polices : Space Grotesk, Inter, JetBrains Mono (OFL).</string>

@@ -1,5 +1,6 @@
 package com.chessplus.app
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -23,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -56,6 +58,9 @@ import com.chessplus.app.training.TargetedScreen
 import com.chessplus.app.training.TargetedViewModel
 import com.chessplus.app.ui.components.NavTab
 import com.chessplus.app.ui.theme.ChessPlusTheme
+import com.chessplus.app.update.UpdateCheck
+import com.chessplus.app.update.UpdatePrompt
+import com.chessplus.app.update.UpdateViewModel
 import com.chessplus.app.widget.ChessPlusWidget
 import com.chessplus.core.chesscom.GameReference
 import com.chessplus.core.model.ThemeSet
@@ -122,6 +127,15 @@ fun ChessPlusApp(
 		return
 	}
 	BackHandler(enabled = vNavigation.backStack.size > 1) { vNavigation.back() }
+	// Mises à jour : vérification au lancement et fenêtre « nouvelle version » ; « Vérifier maintenant » dans les réglages.
+	val vUpdates: UpdateViewModel = viewModel(factory = UpdateViewModel.factory(inContainer, inVersion))
+	UpdatePrompt(vUpdates)
+	val vContext = LocalContext.current
+	val vUpToDate = stringResource(R.string.update_up_to_date, inVersion)
+	val vUnreachable = stringResource(R.string.update_unreachable)
+	val vCheckUpdates = {
+		vUpdates.checkNow { vCheck -> Toast.makeText(vContext, if (vCheck == UpdateCheck.UpToDate) vUpToDate else vUnreachable, Toast.LENGTH_LONG).show() }
+	}
 	val vBack: () -> Unit = { if (!vNavigation.back()) inOnExit() }
 	val vTransition = updateTransition(vEntry, label = "écran")
 	LaunchedEffect(vTransition.currentState, vTransition.targetState) {
@@ -185,6 +199,7 @@ fun ChessPlusApp(
 						inStageImport = inContainer::stageImport,
 						inRestart = inOnRestart,
 						inCheckEngine = inContainer::engineCheck,
+						inOnCheckUpdates = vCheckUpdates,
 					)
 					Destination.AnalysisHome -> AnalysisHomeScreen(
 						inViewModel = viewModel(factory = AnalysisHomeViewModel.factory(inContainer)),

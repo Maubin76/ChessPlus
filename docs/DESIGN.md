@@ -148,6 +148,13 @@ La famille « Évaluation et origine » s'ajoute aux cinq familles validées pou
 | **Longueur** (4) | Un coup (`oneMove`), Court (`short`), Long (`long`), Très long (`veryLong`) |
 | **Évaluation et origine** (6) | Avantage (`advantage`), Gain décisif (`crushing`), Égalisation (`equality`), Partie de maître (`master`), Maître contre maître (`masterVsMaster`), Super grand maître (`superGM`) |
 
+## Mises à jour (demandées par Mathieu le 2026-12-15, même système que PatrimoinePlus)
+
+- Au lancement (version release seulement, l'APK publié n'ayant pas la signature de debug), ChessPlus interroge l'API publique de GitHub (`releases/latest`, sans jeton : seule l'adresse IP est connue de GitHub). Si la release est plus récente que la version installée et n'a pas été ignorée, une fenêtre propose « ChessPlus 3.1.0 est disponible », « Tu as la version 3.0.0. Téléchargement : 107 Mo. », puis « Mettre à jour » (bouton principal), « Plus tard » et « Ignorer cette version » (boutons discrets empilés).
+- « Mettre à jour » : téléchargement dans le cache (barre d'avancement, « Téléchargement… 42 % », « Annuler »), empreinte SHA-256 vérifiée avec celle donnée par GitHub, puis installation par l'installeur du système (`PackageInstaller`). Sans l'autorisation « Installer des applis inconnues », la fenêtre l'explique et ouvre l'écran d'Android ; l'installation reprend au retour (bouton « Installer »). Un échec s'affiche en `danger`, avec « Réessayer ».
+- Réglages, section « Mises à jour » (avant « À propos ») : « Vérifier au démarrage » (activé par défaut) et « Vérifier maintenant » (fenêtre même pour une version ignorée, sinon message « ChessPlus est à jour (version 3.0.0). » ou « Vérification impossible : GitHub est injoignable. »).
+- Les APK téléchargés sont effacés du cache au lancement suivant.
+
 ## Icône de l'application (validée le 2026-12-11)
 
 - « Ombre longue » (`docs/design/icones/icone-ombre-longue.png`, source `icone-ombre-longue.svg`), qui remplace « Halo » (2026-11-23), jugée trop « cheap » par Mathieu : cavalier géométrique en buste dessiné pour l'icône (regard à gauche, sans socle), crème `#F4F2EE`, œil et crinière en creux ; ombre plate à 45° en vert sombre `#16574A` jusqu'au bord ; fond uni vert d'accent `#1F6F5C`. Aplats seulement, sans dégradé ni contour, conformément au design system.

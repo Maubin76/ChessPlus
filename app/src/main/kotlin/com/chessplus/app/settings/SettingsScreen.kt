@@ -166,6 +166,7 @@ fun SettingsScreen(
 	inStageImport: suspend (InputStream) -> Boolean = { false },
 	inRestart: () -> Unit = {},
 	inCheckEngine: suspend () -> EngineCheckUi = { EngineCheckUi.Unavailable },
+	inOnCheckUpdates: () -> Unit = {},
 ) {
 	val vSettings by inStore.settings.collectAsStateWithLifecycle()
 	val vScope = rememberCoroutineScope()
@@ -244,6 +245,7 @@ fun SettingsScreen(
 		inAlarmsAllowed = vAlarmsAllowed,
 		inOnAutoAnalysisChange = vOnAutoAnalysisChange,
 		inOnAllowAlarms = vOpenAlarmSettings,
+		inOnCheckUpdates = inOnCheckUpdates,
 	)
 	when (vBackupDialog) {
 		BackupDialog.Confirm -> ConfirmImportDialog({ vBackupDialog = null }) {
@@ -287,7 +289,8 @@ private fun ConfirmImportDialog(inOnCancel: () -> Unit, inOnConfirm: () -> Unit)
 /**
  * Contenu des réglages, sans état métier (prévisualisable). [inBaseInfo] vaut null pendant la lecture de la base ;
  * [inEngine] est l'état de l'essai du moteur, lancé par [inOnEngineCheck] ; [inAlarmsAllowed] indique si
- * l'autorisation « Alarmes et rappels » de l'analyse automatique est accordée ([inOnAllowAlarms] ouvre son écran).
+ * l'autorisation « Alarmes et rappels » de l'analyse automatique est accordée ([inOnAllowAlarms] ouvre son écran) ;
+ * [inOnCheckUpdates] cherche une nouvelle version (« Vérifier maintenant »).
  */
 @Composable
 fun SettingsContent(
@@ -305,6 +308,7 @@ fun SettingsContent(
 	inAlarmsAllowed: Boolean = true,
 	inOnAutoAnalysisChange: (Boolean) -> Unit = { inOn -> inOnUpdate { it.copy(autoAnalysis = inOn) } },
 	inOnAllowAlarms: () -> Unit = {},
+	inOnCheckUpdates: () -> Unit = {},
 ) {
 	val vColors = ChessPlusTheme.colors
 	var vDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -440,6 +444,19 @@ fun SettingsContent(
 					inRows = listOf(
 						{ LinkRow(stringResource(R.string.set_export), null, inOnExport, stringResource(R.string.set_export_detail)) },
 						{ LinkRow(stringResource(R.string.set_import), null, inOnImport, stringResource(R.string.set_import_row_detail)) },
+					),
+				)
+			}
+			Section(stringResource(R.string.set_section_updates)) {
+				ListGroup(
+					inRows = listOf(
+						{
+							ToggleRow(
+								stringResource(R.string.set_updates_auto), stringResource(R.string.set_updates_auto_detail), inSettings.updatesEnabled,
+								{ inOn -> inOnUpdate { it.copy(updatesEnabled = inOn) } },
+							)
+						},
+						{ LinkRow(stringResource(R.string.set_updates_check), null, inOnCheckUpdates) },
 					),
 				)
 			}

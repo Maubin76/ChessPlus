@@ -54,6 +54,8 @@ enum class PuzzleDifficulty(val offset: Int) {
  * @property analysisSpeed vitesse de l'analyse des parties.
  * @property autoAnalysis analyse automatique, chaque nuit, des parties Chess.com des dernières 24 heures.
  * @property autoAnalysisMinutes heure de l'analyse automatique, en minutes depuis minuit.
+ * @property updatesEnabled recherche d'une nouvelle version sur GitHub au lancement.
+ * @property ignoredUpdate version que le joueur a choisi de ne plus se voir proposer, vide sans.
  * @property autoAnalysisMinBattery batterie minimale (pourcentage, 0 : aucun seuil) pour lancer l'analyse automatique hors charge.
  */
 data class Settings(
@@ -74,6 +76,8 @@ data class Settings(
 	val autoAnalysis: Boolean = false,
 	val autoAnalysisMinutes: Int = AutoAnalysis.kDefaultMinutes,
 	val autoAnalysisMinBattery: Int = AutoAnalysis.kDefaultMinBattery,
+	val updatesEnabled: Boolean = true,
+	val ignoredUpdate: String = "",
 )
 
 /**
@@ -114,6 +118,8 @@ class SettingsStore(context: Context) {
 			.putBoolean(kAutoAnalysisKey, vNew.autoAnalysis)
 			.putInt(kAutoAnalysisMinutesKey, vNew.autoAnalysisMinutes)
 			.putInt(kAutoAnalysisBatteryKey, vNew.autoAnalysisMinBattery)
+			.putBoolean(kUpdatesKey, vNew.updatesEnabled)
+			.putString(kIgnoredUpdateKey, vNew.ignoredUpdate)
 			.apply()
 		mutableSettings.value = vNew
 	}
@@ -141,6 +147,8 @@ class SettingsStore(context: Context) {
 			autoAnalysis = preferences.getBoolean(kAutoAnalysisKey, vDefaults.autoAnalysis),
 			autoAnalysisMinutes = preferences.getInt(kAutoAnalysisMinutesKey, vDefaults.autoAnalysisMinutes),
 			autoAnalysisMinBattery = preferences.getInt(kAutoAnalysisBatteryKey, vDefaults.autoAnalysisMinBattery),
+			updatesEnabled = preferences.getBoolean(kUpdatesKey, vDefaults.updatesEnabled),
+			ignoredUpdate = preferences.getString(kIgnoredUpdateKey, null) ?: vDefaults.ignoredUpdate,
 		)
 	}
 
@@ -198,5 +206,11 @@ class SettingsStore(context: Context) {
 
 		/** Clé de la batterie minimale de l'analyse automatique. */
 		private const val kAutoAnalysisBatteryKey = "autoAnalysisMinBattery"
+
+		/** Clé de la vérification des mises à jour au lancement. */
+		private const val kUpdatesKey = "updatesEnabled"
+
+		/** Clé de la version ignorée. */
+		private const val kIgnoredUpdateKey = "ignoredUpdate"
 	}
 }

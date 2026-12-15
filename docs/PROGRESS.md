@@ -1,5 +1,15 @@
 # Avancement de ChessPlus
 
+## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
+
+Demandées par Mathieu : même système que PatrimoinePlus.
+- `update/Updates.kt` : lecture de la release (tag, APK, empreinte `digest`), comparaison des versions, offre (version ignorée), vérification sans exception, téléchargement vérifié (fichier `.part` renommé une fois complet et vérifié).
+- `update/ApkInstaller.kt` : session `PackageInstaller` (sans confirmation quand ChessPlus a installé sa version actuelle), `UpdateInstallReceiver` (confirmation, succès, échec traduit), permission `REQUEST_INSTALL_PACKAGES`.
+- `update/UpdateViewModel.kt` : vérification au lancement en release, fenêtre `UpdateDialog` aux composants du design system, autorisation d'installer puis reprise au retour, « Ignorer cette version », « Vérifier maintenant ».
+- Réglages `updatesEnabled` et `ignoredUpdate` ; section « Mises à jour ».
+- `kotlinx-serialization-json` (déjà validée pour `:analysis`) ajoutée aussi à `:app` pour lire la réponse de GitHub.
+- Tests : `UpdatesTest` (versions, lecture, offres, vérification et téléchargement sur un serveur HTTP local) ; captures de la fenêtre (clair, sombre, téléchargement en grande police) et des réglages.
+
 ## Fusion d'AnalyzePlus (v3), publiée en 3.0.0
 
 **Fusion d'AnalyzePlus (v3)**, commencée le 2026-12-10 sur la branche `fusion-analyse` : ChessPlus reçoit l'analyse des parties Chess.com avec Stockfish. Plan et décisions de Mathieu : [PLAN-FUSION.md](PLAN-FUSION.md) (copie du plan d'AnalyzePlus, commit `ca598cf`). Chaque étape se termine par une validation de Mathieu ; rien n'est fusionné dans `main` sans son accord (toute mise à jour de `main` publie une release).

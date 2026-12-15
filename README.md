@@ -133,6 +133,7 @@ Touche une partie, colle un lien, ou partage-la directement depuis l'application
 | **Difficulté** | Plus facile, normale ou plus dure que ton classement |
 | **Apparence** | Thème clair ou sombre, ou celui du téléphone ; grandes polices prises en charge |
 | **Sauvegarde** | Export de toute ta progression dans un fichier, import sur un autre téléphone |
+| **Mises à jour** | Une nouvelle version publiée est proposée au lancement, téléchargée, vérifiée et installée en un geste |
 | **Analyse** | Pseudo Chess.com, analyse automatique chaque nuit à l'heure de ton choix (sautée sous le seuil de batterie choisi, sauf en charge), vitesse de l'analyse (Rapide, Normal, Approfondi) |
 | **Premier lancement** | Choisis ton niveau, ou saisis directement ton classement |
 

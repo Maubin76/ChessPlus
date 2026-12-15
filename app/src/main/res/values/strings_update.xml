@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes des mises à jour : fenêtre « nouvelle version », vérification depuis les réglages, échecs de l'installeur. -->
+<resources>
+	<string name="update_title">ChessPlus %1$s est disponible</string>
+	<string name="update_detail">Tu as la version %1$s. Téléchargement : %2$s.</string>
+	<string name="update_size">%1$s Mo</string>
+	<string name="update_action">Mettre à jour</string>
+	<string name="update_retry">Réessayer</string>
+	<string name="update_install">Installer</string>
+	<string name="update_later">Plus tard</string>
+	<string name="update_ignore">Ignorer cette version</string>
+	<string name="update_cancel">Annuler</string>
+	<string name="update_downloading">Téléchargement… %1$s</string>
+	<string name="update_installing">Installation…</string>
+	<string name="update_need_permission">Android doit d’abord autoriser ChessPlus à installer des applis : active « Autoriser depuis cette source » dans l’écran qui s’ouvre, puis reviens ici.</string>
+	<string name="update_failed">La mise à jour a échoué : %1$s.</string>
+	<string name="update_unknown_error">erreur inconnue</string>
+	<string name="update_up_to_date">ChessPlus est à jour (version %1$s).</string>
+	<string name="update_unreachable">Vérification impossible : GitHub est injoignable.</string>
+	<string name="update_install_aborted">installation annulée</string>
+	<string name="update_install_conflict">l’APK n’est pas signé avec la même clé que l’application installée (version de développement ?)</string>
+	<string name="update_install_incompatible">APK incompatible avec ce téléphone</string>
+	<string name="update_install_storage">pas assez de place sur le téléphone</string>
+	<string name="update_install_blocked">installation bloquée par le téléphone</string>
+	<string name="update_install_failed">échec de l’installation</string>
+</resources>
