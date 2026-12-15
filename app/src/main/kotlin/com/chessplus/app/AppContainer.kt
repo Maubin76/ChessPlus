@@ -1,6 +1,7 @@
 package com.chessplus.app
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import com.chessplus.analysis.chesscom.ChessComClient
 import com.chessplus.analysis.engine.Engine
 import com.chessplus.analysis.engine.UciEngine
@@ -30,6 +31,10 @@ import com.chessplus.app.goal.DailyGoal
 import com.chessplus.app.goal.GoalProgress
 import com.chessplus.app.settings.SettingsStore
 import com.chessplus.app.stats.StatsCalculator
+import com.chessplus.app.update.ApkInstaller
+import com.chessplus.app.update.GitHubReleaseSource
+import com.chessplus.app.update.PackageApkInstaller
+import com.chessplus.app.update.ReleaseSource
 import com.chessplus.core.puzzle.Puzzle
 import com.chessplus.core.puzzle.PuzzleResult
 import com.chessplus.core.puzzle.PuzzleSnapshot
@@ -320,6 +325,20 @@ class AppContainer(private val context: Context) {
 	 * Retourne et oublie la partie en attente d'identifiant [inGameId], ou null.
 	 */
 	fun takePendingGame(inGameId: Long): Game? = synchronized(pendingGames) { pendingGames.remove(inGameId) }
+
+	/** Source de la dernière release publiée sur GitHub (mises à jour). */
+	val releaseSource: ReleaseSource = GitHubReleaseSource()
+
+	/** Installation des mises à jour par l'installeur du système. */
+	val apkInstaller: ApkInstaller by lazy { PackageApkInstaller(context) }
+
+	/** Dossier des APK de mise à jour téléchargés (cache, vidé au lancement). */
+	val updateCacheDir: File
+		get() = File(context.cacheDir, "updates")
+
+	/** Vérification des mises à jour au lancement : version release seulement (l'APK publié n'a pas la signature de debug). */
+	val autoUpdateCheck: Boolean
+		get() = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
 
 	/** Portée du travail de fond de l'application (file d'analyse). */
 	private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

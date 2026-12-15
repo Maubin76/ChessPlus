@@ -5,8 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import com.chessplus.app.analysis.EngineCheckUi
-
-
 import com.chessplus.app.game.TrainingCriteria
 import com.chessplus.app.history.HistoryContent
 import com.chessplus.app.history.HistoryRow
@@ -20,6 +18,10 @@ import com.chessplus.app.training.TargetedContent
 import com.chessplus.app.training.TargetedUiState
 import com.chessplus.app.ui.theme.BoardTheme
 import com.chessplus.app.ui.theme.ChessPlusTheme
+import com.chessplus.app.update.ReleaseAsset
+import com.chessplus.app.update.UpdateDialog
+import com.chessplus.app.update.UpdateOffer
+import com.chessplus.app.update.UpdateUiState
 import com.chessplus.core.model.Color
 import com.chessplus.core.model.Square
 import com.chessplus.core.model.Theme
@@ -102,10 +104,10 @@ fun RealHomeDailySolvedLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 fun RealSettingsShot() = ChessPlusTheme { SettingsContent(Settings(), {}, "1.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}) }
 
 /** Page de réglages entière (jusqu'à « À propos »), en clair et en sombre. */
-private const val kSettingsDevice = "spec:width=384dp,height=2170dp,dpi=450"
+private const val kSettingsDevice = "spec:width=384dp,height=2350dp,dpi=450"
 
 /** Page de réglages entière en grande police. */
-private const val kSettingsLargeDevice = "spec:width=384dp,height=2520dp,dpi=450"
+private const val kSettingsLargeDevice = "spec:width=384dp,height=2760dp,dpi=450"
 
 /** Réglages entiers : analyse automatique activée sans l'autorisation « Alarmes et rappels », essai du moteur terminé dans « À propos ». */
 @PreviewTest
@@ -126,6 +128,23 @@ fun RealSettingsFullShot() = ChessPlusTheme {
 @Composable
 fun RealSettingsFullLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 	SettingsContent(Settings(chessComUsername = "Morphy", autoAnalysis = true), {}, "3.0", com.chessplus.app.OfflineBaseInfo(12_400, 48_000_000), {}, {}, inEngine = EngineCheckUi.Running)
+}
+
+/** Mise à jour proposée : ChessPlus 3.1.0, APK de 107 Mo. */
+private val kUpdateOffer = UpdateOffer("3.1.0", "3.0.0", ReleaseAsset("ChessPlus-3.1.0.apk", 106_655_632, "", null))
+
+/** Fenêtre « nouvelle version disponible ». */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun UpdateDialogShot() = ChessPlusTheme { UpdateDialog(UpdateUiState(kUpdateOffer), {}, {}, {}, {}) }
+
+/** Fenêtre de mise à jour pendant le téléchargement, en grande police. */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun UpdateDialogDownloadingShot() = ChessPlusTheme(inDarkTheme = false) {
+	UpdateDialog(UpdateUiState(kUpdateOffer, progress = 0.42f), {}, {}, {}, {})
 }
 
 /** Réglages avec le thème d'échiquier Bois. */

@@ -3,7 +3,8 @@
      (analyse des parties), service au premier plan et verrou de réveil pour la file d'analyse, alarme
      exacte pour l'analyse automatique de la nuit (autorisation « Alarmes et rappels », accordée par
      le joueur), le rappel de l'objectif quotidien (notification, et reprogrammation des alarmes au
-     démarrage du téléphone) et la vibration du jeu. -->
+     démarrage du téléphone), la vibration du jeu, et l'installation des mises à jour publiées sur
+     GitHub (autorisation « Installer des applis inconnues », accordée par le joueur). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
 	<uses-permission android:name="android.permission.INTERNET" />
@@ -14,6 +15,7 @@
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
 	<application
 		android:name=".ChessPlusApplication"
@@ -62,6 +64,14 @@
 		<receiver
 			android:name=".goal.GoalReminderReceiver"
 			android:exported="false" />
+		<!-- Résultat de l'installeur du système pour une mise à jour. -->
+		<receiver
+			android:name=".update.UpdateInstallReceiver"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="com.chessplus.app.action.INSTALL_STATUS" />
+			</intent-filter>
+		</receiver>
 		<!-- Analyse automatique de la nuit : alarme, puis reprogrammation (redémarrage, mise à jour,
 		     changement d'heure, autorisation « Alarmes et rappels » accordée). -->
 		<receiver

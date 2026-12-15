@@ -203,6 +203,7 @@ dependencies {
 	implementation(project(":core"))
 	implementation(project(":data"))
 	implementation(project(":analysis"))
+	implementation(libs.kotlinx.serialization.json)
 
 	implementation(libs.androidx.core.ktx)
 	implementation(libs.androidx.activity.compose)
