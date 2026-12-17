@@ -1,5 +1,13 @@
 # Avancement de ChessPlus
 
+## Détails de l'analyse (2026-12-17, branche `new-features`)
+
+Demandés par Mathieu : classement estimé de chaque joueur sur la partie, flèche bleue de la meilleure réponse de l'adversaire après une faute.
+- `:analysis` `RatingEstimate` : estimation ancrée sur le classement (choix de Mathieu ; la précision seule prédit le classement à ± 1 000 points sur les 100 parties de calibrage). Tests `RatingEstimateTest`.
+- Bilan (`AccuracyTiles`) : « Classement estimé » sous la précision.
+- `ChessBoard` : `inReplyArrows` en bleu (`MoveClassColors.reply`), flèches opposées décalées ; écran d'analyse : réponse de l'adversaire (meilleur coup de la position après le coup joué) sur imprécision, erreur, occasion manquée et gaffe.
+- Captures de l'analyse refaites.
+
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
 
 Demandées par Mathieu : même système que PatrimoinePlus.

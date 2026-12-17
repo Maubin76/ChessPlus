@@ -78,6 +78,9 @@ private val kPlayerBarHeight = 40.dp
 /** Classifications pour lesquelles le coup joué est au moins aussi bon que celui du moteur. */
 private val kTopClasses = setOf(MoveClass.Brilliant, MoveClass.Great, MoveClass.Best, MoveClass.Book)
 
+/** Classifications qui montrent en bleu la meilleure réponse de l'adversaire, ce qui explique la faute. */
+private val kRefutedClasses = setOf(MoveClass.Inaccuracy, MoveClass.Mistake, MoveClass.Miss, MoveClass.Blunder)
+
 /**
  * Actions de l'écran d'analyse.
  *
@@ -154,6 +157,9 @@ fun AnalysisContent(inState: AnalysisUiState, inCoordinates: Boolean, inActions:
 		// Flèche du meilleur coup quand le coup joué ne l'était pas.
 		val vBestBefore = inState.analysis.getOrNull(vPly - 1)?.bestMove
 		val vArrows = if (vMoveClass != null && vMoveClass !in kTopClasses && vBestBefore != null) listOf(Move.fromUci(vBestBefore)) else emptyList()
+		// Flèche bleue de la meilleure réponse de l'adversaire après une faute (ce que le coup joué permet).
+		val vReplyAfter = vPosition?.bestMove
+		val vReplyArrows = if (vMoveClass in kRefutedClasses && vReplyAfter != null) listOf(Move.fromUci(vReplyAfter)) else emptyList()
 		val vWhiteToMove = vFen.split(' ').getOrNull(1) != "b"
 		val vTopIsWhite = inState.flipped
 		PlayerBar(if (vTopIsWhite) vGame.white else vGame.black, vTopIsWhite, clockAt(vGame, vPly, vTopIsWhite), vWhiteToMove == vTopIsWhite)
@@ -179,6 +185,7 @@ fun AnalysisContent(inState: AnalysisUiState, inCoordinates: Boolean, inActions:
 					inOnDrop = { _, _ -> },
 					inModifier = Modifier.fillMaxSize(),
 					inArrows = vArrows,
+					inReplyArrows = vReplyArrows,
 					inCornerBadge = if (vLastMove != null && vMoveClass != null) vLastMove.to to { inSize -> MoveClassBadge(vMoveClass, inSize) } else null,
 				)
 			},

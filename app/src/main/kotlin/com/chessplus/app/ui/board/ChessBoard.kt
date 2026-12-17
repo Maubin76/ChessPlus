@@ -59,6 +59,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Durée de l'animation d'un coup. */
 private const val kMoveAnimationMs = 300
@@ -95,6 +96,9 @@ private const val kShakeDp = 7f
 
 /** Opacité des flèches (meilleur coup de l'analyse). */
 private const val kArrowAlpha = 0.78f
+
+/** Décalage de deux flèches opposées sur les mêmes cases, en fraction de case. */
+private const val kArrowSeparation = 0.11f
 
 /** Taille de la pastille d'angle (classification du dernier coup), en fraction de la case. */
 private const val kCornerBadgeRatio = 0.4f
@@ -222,6 +226,7 @@ fun ChessBoard(
 	inOnDrop: (Square, Square?) -> Unit,
 	inModifier: Modifier = Modifier,
 	inArrows: List<Move> = emptyList(),
+	inReplyArrows: List<Move> = emptyList(),
 	inCornerBadge: Pair<Square, @Composable (Dp) -> Unit>? = null,
 ) {
 	val vColors = ChessPlusTheme.colors
@@ -411,14 +416,26 @@ fun ChessBoard(
 			}
 		}
 
-		// Flèches (meilleur coup de l'analyse), au-dessus des pièces, une fois le glissement terminé.
-		if (inArrows.isNotEmpty()) {
-			val vArrowColor = vColors.accent.copy(alpha = kArrowAlpha)
+		// Flèches de l'analyse, au-dessus des pièces, une fois le glissement terminé : meilleur coup en
+		// `accent`, puis meilleure réponse de l'adversaire en bleu.
+		if (inArrows.isNotEmpty() || inReplyArrows.isNotEmpty()) {
+			val vAccent = vColors.accent.copy(alpha = kArrowAlpha)
+			val vReply = ChessPlusTheme.moveClasses.reply.copy(alpha = kArrowAlpha)
+			val vAll = inArrows.map { it to vAccent } + inReplyArrows.map { it to vReply }
 			Canvas(Modifier.fillMaxSize().zIndex(2f).graphicsLayer { alpha = vProgress.value }) {
-				for (vArrow in inArrows) {
+				for ((vArrow, vArrowColor) in vAll) {
 					val vHalf = Offset(vSquarePx / 2, vSquarePx / 2)
-					val vStart = vGeometry.topLeft(vArrow.from) + vHalf
-					val vEnd = vGeometry.topLeft(vArrow.to) + vHalf
+					val vAngle0 = vGeometry.topLeft(vArrow.to) - vGeometry.topLeft(vArrow.from)
+					// Deux flèches sur les mêmes cases en sens inverse (prise et reprise) : chacune décalée sur sa droite.
+					val vOpposite = vAll.any { (vOther, _) -> vOther.from == vArrow.to && vOther.to == vArrow.from }
+					val vShift = if (vOpposite) {
+						val vLength = sqrt(vAngle0.x * vAngle0.x + vAngle0.y * vAngle0.y)
+						Offset(-vAngle0.y / vLength, vAngle0.x / vLength) * (vSquarePx * kArrowSeparation)
+					} else {
+						Offset.Zero
+					}
+					val vStart = vGeometry.topLeft(vArrow.from) + vHalf + vShift
+					val vEnd = vGeometry.topLeft(vArrow.to) + vHalf + vShift
 					val vAngle = atan2(vEnd.y - vStart.y, vEnd.x - vStart.x)
 					val vHead = vSquarePx * 0.36f
 					val vShaftEnd = vEnd - Offset(cos(vAngle) * vHead * 0.8f, sin(vAngle) * vHead * 0.8f)

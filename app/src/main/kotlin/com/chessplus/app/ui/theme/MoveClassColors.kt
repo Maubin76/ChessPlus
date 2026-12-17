@@ -10,8 +10,9 @@ import com.chessplus.analysis.review.MoveClass
  *
  * @property fills couleur de fond de chaque classification (pastilles, filets, compteurs).
  * @property badgeInk couleur du symbole ou de l'icône posé sur une pastille.
+ * @property reply flèche bleue de la meilleure réponse de l'adversaire après une imprécision, une erreur ou une gaffe.
  */
-data class MoveClassColors(val fills: Map<MoveClass, Color>, val badgeInk: Color) {
+data class MoveClassColors(val fills: Map<MoveClass, Color>, val badgeInk: Color, val reply: Color) {
 	/**
 	 * Retourne la couleur d'une classification.
 	 */
@@ -33,6 +34,7 @@ val kLightMoveClassColors = MoveClassColors(
 		MoveClass.Blunder to Color(0xFFB3261E),
 	),
 	Color(0xFFFFFFFF),
+	Color(0xFF1E6FD9),
 )
 
 /** Classifications, thème sombre : teintes claires qui portent un symbole foncé. */
@@ -50,6 +52,7 @@ val kDarkMoveClassColors = MoveClassColors(
 		MoveClass.Blunder to Color(0xFFF2675D),
 	),
 	Color(0xFF17181A),
+	Color(0xFF5FA2F0),
 )
 
 /** Couleurs des classifications courantes, fournies par [ChessPlusTheme]. */

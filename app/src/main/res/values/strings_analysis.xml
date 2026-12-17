@@ -64,6 +64,7 @@
 	<string name="analysis_flip">Retourner l’échiquier</string>
 	<string name="analysis_loading">Chargement de la partie…</string>
 	<string name="analysis_review">Bilan</string>
+	<string name="analysis_estimated_rating">Classement estimé</string>
 	<string name="analysis_review_provisional">Bilan provisoire</string>
 	<string name="analysis_moves">Coups</string>
 	<string name="analysis_running">Analyse rapide</string>
