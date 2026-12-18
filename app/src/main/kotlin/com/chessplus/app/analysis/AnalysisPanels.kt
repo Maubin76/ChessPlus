@@ -149,7 +149,8 @@ fun Modifier.panelSwipe(inState: SidePanelsState, inScope: CoroutineScope, inPan
 /**
  * Les deux volets de l'écran d'analyse, par-dessus l'écran (voile qui s'assombrit avec l'ouverture ;
  * le toucher ou le retour referme) : le Bilan glisse depuis la gauche, les Coups depuis la droite, sur
- * [inWidth] de large. Le graphique d'évaluation figure dans les deux, pour suivre la partie.
+ * [inWidth] de large. Le graphique d'évaluation figure dans les deux, pour suivre la partie. Toucher un
+ * coup ou un point du graphique affiche la position et referme le volet.
  */
 @Composable
 fun BoxScope.SidePanels(inState: SidePanelsState, inWidth: Dp, inPanelPx: Float, inGame: Game, inAnalysis: AnalysisUiState, inActions: AnalysisActions) {
@@ -161,6 +162,13 @@ fun BoxScope.SidePanels(inState: SidePanelsState, inWidth: Dp, inPanelPx: Float,
 	}
 	if (vOpening <= 0f) return
 	val vSwipe = Modifier.panelSwipe(inState, vScope, inPanelPx)
+	// Coup ou point du graphique touché dans un volet : position affichée et volet refermé.
+	val vActions = inActions.copy(
+		onSelectGamePly = { vPly ->
+			inActions.onSelectGamePly(vPly)
+			vScope.launch { inState.close() }
+		},
+	)
 	Box(
 		Modifier
 			.fillMaxSize()
@@ -174,7 +182,7 @@ fun BoxScope.SidePanels(inState: SidePanelsState, inWidth: Dp, inPanelPx: Float,
 			inWidth,
 			inRightEdge = true,
 			inSwipe = vSwipe,
-		) { ReviewPanel(inGame, inAnalysis, inActions) }
+		) { ReviewPanel(inGame, inAnalysis, vActions) }
 	}
 	if (inState.moves > 0f) {
 		PanelSurface(
@@ -182,7 +190,7 @@ fun BoxScope.SidePanels(inState: SidePanelsState, inWidth: Dp, inPanelPx: Float,
 			inWidth,
 			inRightEdge = false,
 			inSwipe = vSwipe,
-		) { MovesPanel(inGame, inAnalysis, inActions) }
+		) { MovesPanel(inGame, inAnalysis, vActions) }
 	}
 }
 

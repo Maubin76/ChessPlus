@@ -17,6 +17,7 @@ Exploration de variantes (demandée par Mathieu le 2026-12-18) :
 Volets latéraux de l'écran d'analyse (demandés par Mathieu le 2026-12-18) :
 - `AnalysisPanels.kt` : `SidePanelsState` (ouverture des deux volets, qui suit le doigt puis s'ouvre ou se referme), geste `panelSwipe` sous l'échiquier, `SidePanels` (voile, volet Bilan à gauche, volet Coups à droite, retour d'Android).
 - Écran principal allégé : commentaire, variante, « Réessayer tes erreurs » ; lignes de coups communes à la partie et à la variante (`MoveRow`).
+- Toucher un coup ou le graphique dans un volet affiche la position et referme le volet.
 - Tests `SidePanelsStateTest` (horloge d'images factice pour les animations) ; captures des volets (clair, sombre, grande police).
 
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
