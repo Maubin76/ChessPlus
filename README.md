@@ -88,6 +88,8 @@ Touche une partie, colle un lien, ou partage-la directement depuis l'application
   fait sur place.
 - **Un bilan en quelques secondes** : une première passe rapide donne un bilan
   provisoire, puis l'analyse s'affine position par position.
+- **Explore tes idées** : joue un autre coup sur l'échiquier et Stockfish analyse la
+  variante, coup par coup, avec les mêmes jugements que la partie.
 - **Chaque coup jugé** : brillant, très bon, meilleur, excellent, bon, théorique,
   imprécision, erreur, manqué ou gaffe, avec le meilleur coup en flèche et la meilleure
   suite.

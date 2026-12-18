@@ -8,6 +8,12 @@ Demandés par Mathieu : classement estimé de chaque joueur sur la partie, flèc
 - `ChessBoard` : `inReplyArrows` en bleu (`MoveClassColors.reply`), flèches opposées décalées ; écran d'analyse : réponse de l'adversaire (meilleur coup de la position après le coup joué) sur imprécision, erreur, occasion manquée et gaffe.
 - Captures de l'analyse refaites.
 
+Exploration de variantes (demandée par Mathieu le 2026-12-18) :
+- `Variant` / `Variants` (app) : une variante est une partie (coups de la partie jusqu'à l'embranchement, puis ceux joués), analysée et classée par les outils de la partie (`GameAnalyzer.analyzePosition`, devenue publique, et `GameReviewer` sur la partie tronquée aux positions analysées).
+- `AnalysisViewModel` : sélection, glissement, promotion, coup joué (avance, ouvre, prolonge ou remplace la variante, ou revient à la partie), analyse position par position par un moteur dédié (annulée si la variante change), « Revenir à la partie ».
+- Écran : échiquier interactif une fois l'analyse complète, carte « Variante », navigation limitée à la variante, choix de la promotion partagé avec l'écran de jeu (`PromotionDialog` interne).
+- Tests `VariantTest` (suivre la partie, ouvrir, prolonger, remplacer, revenir, coup illégal, bilan des coups analysés) ; captures de la variante (clair, sombre, grande police avec pièce sélectionnée).
+
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
 
 Demandées par Mathieu : même système que PatrimoinePlus.
