@@ -16,6 +16,7 @@ import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.analysis.AnalysisActions
 import com.chessplus.app.analysis.AnalysisContent
 import com.chessplus.app.analysis.AnalysisHomeActions
+import com.chessplus.app.analysis.AnalysisPanel
 import com.chessplus.app.analysis.AnalysisHomeContent
 import com.chessplus.app.analysis.AnalysisHomeUiState
 import com.chessplus.app.analysis.AnalysisQueueState
@@ -169,6 +170,30 @@ fun AnalysisVariantLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 		true,
 		kAnalysisActions,
 	)
+}
+
+/** Volet Bilan ouvert, sur l'imprécision 3… Bg4. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisReviewPanelShot() = ChessPlusTheme {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Review)
+}
+
+/** Volet Coups ouvert, sur l'imprécision 3… Bg4. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisMovesPanelShot() = ChessPlusTheme {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Moves)
+}
+
+/** Volet Bilan en grande police. */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun AnalysisReviewPanelLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Review)
 }
 
 /** Partie fictive tirée d'une des dernières parties (sans coups : seuls les joueurs comptent dans la file). */

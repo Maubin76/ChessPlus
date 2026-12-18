@@ -186,7 +186,7 @@ fun AccuracyTiles(inGame: Game, inReview: GameReview) {
 				}
 				Text(vAccuracy?.let(::formatAccuracy) ?: "–", style = ChessPlusTheme.typography.stat, color = vColors.ink, maxLines = 1)
 				RatingEstimate.estimate(vPlayer.rating, vAccuracy)?.let { vEstimate ->
-					Text(stringResource(R.string.analysis_estimated_rating), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Text(stringResource(R.string.analysis_estimated_rating), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
 					Text(formatRating(vEstimate), style = ChessPlusTheme.typography.moves, color = vColors.ink, maxLines = 1)
 				}
 			}

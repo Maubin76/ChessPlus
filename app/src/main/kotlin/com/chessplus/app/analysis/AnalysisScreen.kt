@@ -3,6 +3,7 @@ package com.chessplus.app.analysis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,20 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -38,11 +38,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chessplus.analysis.game.Game
+import com.chessplus.analysis.game.GameMove
 import com.chessplus.analysis.game.Player
 import com.chessplus.analysis.retry.Retry
 import com.chessplus.analysis.review.AnalysisPass
+import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.MoveClass
 import com.chessplus.analysis.review.MoveComments
+import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.analysis.review.WinChances
 import com.chessplus.app.R
 import com.chessplus.app.game.PromotionDialog
@@ -52,12 +55,10 @@ import com.chessplus.app.ui.components.Chip
 import com.chessplus.app.ui.components.IconButtonOutlined
 import com.chessplus.app.ui.components.ListGroup
 import com.chessplus.app.ui.components.ListRow
-import com.chessplus.app.ui.components.Overline
 import com.chessplus.app.ui.components.PlainIconButton
 import com.chessplus.app.ui.components.PrimaryButton
 import com.chessplus.app.ui.components.ProgressBar
 import com.chessplus.app.ui.components.SecondaryButton
-import com.chessplus.app.ui.components.Section
 import com.chessplus.app.ui.components.SurfaceCard
 import com.chessplus.app.ui.components.Tag
 import com.chessplus.app.ui.components.TopBar
@@ -156,17 +157,23 @@ fun piecesOfFen(inFen: String): Map<Square, Piece> = defaultChessRules().positio
  * barre du haut, bandeaux des joueurs, échiquier presque bord à bord avec la barre d'évaluation à sa
  * gauche, puis le commentaire, le bilan et les coups qui défilent ; navigation en bas, à portée de pouce.
  * Une fois la partie analysée, un coup joué sur l'échiquier ouvre une variante, affichée comme la partie
- * (évaluation, classifications, flèches, commentaire) avec sa carte « Variante ».
+ * (évaluation, classifications, flèches, commentaire) avec sa carte « Variante ». Sous l'échiquier, un
+ * balayage vers la droite ouvre le volet Bilan, vers la gauche le volet Coups ([SidePanels]).
  *
  * @param inState état de l'écran.
  * @param inCoordinates vrai pour afficher les coordonnées.
  * @param inActions actions.
+ * @param inInitialPanel volet ouvert au départ (captures d'écran), ou null.
  */
 @Composable
-fun AnalysisContent(inState: AnalysisUiState, inCoordinates: Boolean, inActions: AnalysisActions) {
+fun AnalysisContent(inState: AnalysisUiState, inCoordinates: Boolean, inActions: AnalysisActions, inInitialPanel: AnalysisPanel? = null) {
 	val vColors = ChessPlusTheme.colors
 	val vGame = inState.game
-	Box(Modifier.fillMaxSize()) {
+	val vPanels = remember { SidePanelsState(inInitialPanel) }
+	val vScope = rememberCoroutineScope()
+	BoxWithConstraints(Modifier.fillMaxSize()) {
+		val vPanelWidth = maxWidth * kPanelRatio
+		val vPanelPx = with(LocalDensity.current) { vPanelWidth.toPx() }
 		Column(Modifier.fillMaxSize().background(vColors.surface).statusBarsPadding()) {
 			TopBar(vGame?.eco?.let { stringResource(R.string.analysis_title_eco, it) } ?: stringResource(R.string.analysis_title), inActions.onBack) {
 				if (vGame != null) {
@@ -227,8 +234,14 @@ fun AnalysisContent(inState: AnalysisUiState, inCoordinates: Boolean, inActions:
 				},
 			)
 			PlayerBar(if (vTopIsWhite) vGame.black else vGame.white, !vTopIsWhite, clockAt(vGame, vClockPly, !vTopIsWhite), vWhiteToMove != vTopIsWhite)
-			ReviewList(vGame, inState, inActions, Modifier.weight(1f))
-			BottomBar(vShown, inState, inActions)
+			// Sous l'échiquier : le balayage horizontal ouvre les volets (sur l'échiquier, il déplace les pièces).
+			Column(Modifier.weight(1f).panelSwipe(vPanels, vScope, vPanelPx)) {
+				MainList(vGame, inState, inActions, Modifier.weight(1f))
+				BottomBar(vShown, inState, inActions)
+			}
+		}
+		if (vGame != null) {
+			SidePanels(vPanels, vPanelWidth, vPanelPx, vGame, inState, inActions)
 		}
 		inState.promotion?.let { PromotionDialog(it.color, inActions.onPromotion, inActions.onPromotionDismiss) }
 	}
@@ -303,12 +316,11 @@ private fun PlayerBar(inPlayer: Player, inWhite: Boolean, inClock: String?, inTo
 }
 
 /**
- * Partie qui défile : commentaire du coup affiché, bilan (ouverture, précisions, graphique,
- * classifications) et liste des coups.
+ * Écran principal sous l'échiquier : commentaire du coup affiché, carte de la variante (ou le rappel
+ * qu'on peut en ouvrir une), accès à « Réessayer tes erreurs ». Le bilan et les coups sont dans les volets.
  */
 @Composable
-private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: AnalysisActions, inModifier: Modifier) {
-	val vListState = rememberLazyListState()
+private fun MainList(inGame: Game, inState: AnalysisUiState, inActions: AnalysisActions, inModifier: Modifier) {
 	val vReview = inState.review
 	val vShown = inState.shownGame ?: inGame
 	val vShownReview = inState.shownReview
@@ -317,21 +329,11 @@ private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: Analys
 		vShownReview?.takeIf { it.moves.size >= inState.selectedPly }?.let { MoveComments.of(vShown, inState.shownAnalysis, it, inState.selectedPly) }
 	}
 	val vVariant = inState.variant
-	val vRows = remember(inGame) { inGame.moves.withIndex().groupBy { (it.value.ply + 1) / 2 }.toList() }
-	// Index de la ligne du coup affiché, pour la garder visible pendant la navigation.
-	val vHeaderCount = (if (vComment != null) 1 else 0) + (if (vVariant != null || inState.canExplore) 1 else 0) + (if (vReview != null) 1 else 0) + 1
-	LaunchedEffect(inState.selectedPly) {
-		if (vVariant == null && inState.selectedPly > 0 && vListState.firstVisibleItemIndex >= vHeaderCount) {
-			val vRow = vRows.indexOfFirst { (_, vMoves) -> vMoves.any { it.index + 1 == inState.selectedPly } }
-			if (vRow >= 0) vListState.animateScrollToItem(vHeaderCount + vRow)
-		}
-	}
 	// Erreurs du joueur à rejouer (camp de son pseudo, sinon celui vu en bas), et celles déjà retrouvées.
 	val vUserWhite = Retry.userWhite(inGame, inState.username, inState.flipped)
 	val vRetryItems = remember(vReview, vUserWhite) { vReview?.let { Retry.items(inGame, inState.analysis, it, vUserWhite) }.orEmpty().filter { it.moveIndex >= 1 } }
 	LazyColumn(
 		inModifier.fillMaxWidth(),
-		state = vListState,
 		contentPadding = PaddingValues(horizontal = ChessPlusTheme.spacing.space4, vertical = ChessPlusTheme.spacing.space3),
 		verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2),
 	) {
@@ -344,39 +346,34 @@ private fun ReviewList(inGame: Game, inState: AnalysisUiState, inActions: Analys
 		if (vRetryItems.isNotEmpty()) {
 			item(key = "retry") { RetryEntry(vRetryItems.size, vRetryItems.count { it.moveIndex in inState.solved }) { inActions.onRetry(vUserWhite) } }
 		}
-		if (vReview != null) {
-			item(key = "review") {
-				Column(Modifier.padding(top = ChessPlusTheme.spacing.space2)) {
-					Section(stringResource(if (inState.provisional) R.string.analysis_review_provisional else R.string.analysis_review)) {
-						vReview.opening?.let { vOpening ->
-							Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
-								Tag(vOpening.eco)
-								Text(vOpening.name, style = ChessPlusTheme.typography.small, color = ChessPlusTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-							}
-						}
-						AccuracyTiles(inGame, vReview)
-						EvalGraph(vReview, if (vVariant == null) inState.selectedPly else vVariant.branchPly, inActions.onSelectGamePly)
-						ClassCounts(inGame, vReview)
-					}
-				}
-			}
-		}
-		item(key = "moves-title") { Overline(stringResource(R.string.analysis_moves), Modifier.padding(top = ChessPlusTheme.spacing.space4)) }
-		items(vRows, key = { "move-${it.first}" }) { (vNumber, vMoves) ->
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1)) {
-				Text("$vNumber.", style = ChessPlusTheme.typography.movesSmall, color = ChessPlusTheme.colors.inkMuted, modifier = Modifier.width(32.dp))
-				for (vWhiteSide in listOf(true, false)) {
-					val vMove = vMoves.firstOrNull { it.value.isWhite == vWhiteSide }
-					MoveCell(
-						inSan = vMove?.value?.san ?: if (vWhiteSide) "…" else "",
-						inClass = vMove?.let { inState.review?.moves?.getOrNull(it.index)?.moveClass },
-						inEval = vMove?.let { inState.analysis.getOrNull(it.index + 1)?.score?.let { vScore -> formatScore(vScore, 1) } },
-						inSelected = vVariant == null && vMove != null && vMove.index + 1 == inState.selectedPly,
-						inOnClick = vMove?.let { { inActions.onSelectGamePly(it.index + 1) } },
-						inModifier = Modifier.weight(1f),
-					)
-				}
-			}
+	}
+}
+
+/**
+ * Ligne de coups numérotée (« 12. », coup des blancs, coup des noirs) : classification et évaluation de
+ * chaque coup, coup affiché en `accentSoft` ; toucher un coup l'affiche.
+ *
+ * @param inNumber numéro du coup.
+ * @param inMoves coups de la ligne, avec leur indice dans la partie.
+ * @param inReview bilan qui classe les coups, ou null.
+ * @param inAnalysis analyses des positions (évaluation après chaque coup).
+ * @param inSelectedPly position affichée (-1 : aucune dans cette liste).
+ * @param inOnSelectPly affichage de la position après un coup.
+ */
+@Composable
+fun MoveRow(inNumber: Int, inMoves: List<Pair<Int, GameMove>>, inReview: GameReview?, inAnalysis: List<PositionAnalysis>, inSelectedPly: Int, inOnSelectPly: (Int) -> Unit) {
+	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1)) {
+		Text("$inNumber.", style = ChessPlusTheme.typography.movesSmall, color = ChessPlusTheme.colors.inkMuted, modifier = Modifier.width(32.dp))
+		for (vWhiteSide in listOf(true, false)) {
+			val vMove = inMoves.firstOrNull { it.second.isWhite == vWhiteSide }
+			MoveCell(
+				inSan = vMove?.second?.san ?: if (vWhiteSide) "…" else "",
+				inClass = vMove?.let { inReview?.moves?.getOrNull(it.first)?.moveClass },
+				inEval = vMove?.let { inAnalysis.getOrNull(it.first + 1)?.score?.let { vScore -> formatScore(vScore, 1) } },
+				inSelected = vMove != null && vMove.first + 1 == inSelectedPly,
+				inOnClick = vMove?.let { { inOnSelectPly(it.first + 1) } },
+				inModifier = Modifier.weight(1f),
+			)
 		}
 	}
 }
@@ -476,20 +473,7 @@ private fun VariantCard(inVariant: Variant, inState: AnalysisUiState, inActions:
 		}
 		Column(Modifier.padding(top = ChessPlusTheme.spacing.space2), verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1)) {
 			for ((vNumber, vRowMoves) in vRows) {
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1)) {
-					Text("$vNumber.", style = ChessPlusTheme.typography.movesSmall, color = vColors.inkMuted, modifier = Modifier.width(32.dp))
-					for (vWhiteSide in listOf(true, false)) {
-						val vMove = vRowMoves.firstOrNull { it.value.isWhite == vWhiteSide }
-						MoveCell(
-							inSan = vMove?.value?.san ?: if (vWhiteSide) "…" else "",
-							inClass = vMove?.let { inVariant.review?.moves?.getOrNull(it.index)?.moveClass },
-							inEval = vMove?.let { inVariant.analysis.getOrNull(it.index + 1)?.score?.let { vScore -> formatScore(vScore, 1) } },
-							inSelected = vMove != null && vMove.index + 1 == inState.selectedPly,
-							inOnClick = vMove?.let { { inActions.onSelectPly(it.index + 1) } },
-							inModifier = Modifier.weight(1f),
-						)
-					}
-				}
+				MoveRow(vNumber, vRowMoves.map { it.index to it.value }, inVariant.review, inVariant.analysis, inState.selectedPly, inActions.onSelectPly)
 			}
 		}
 	}

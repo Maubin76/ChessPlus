@@ -14,6 +14,11 @@ Exploration de variantes (demandée par Mathieu le 2026-12-18) :
 - Écran : échiquier interactif une fois l'analyse complète, carte « Variante », navigation limitée à la variante, choix de la promotion partagé avec l'écran de jeu (`PromotionDialog` interne).
 - Tests `VariantTest` (suivre la partie, ouvrir, prolonger, remplacer, revenir, coup illégal, bilan des coups analysés) ; captures de la variante (clair, sombre, grande police avec pièce sélectionnée).
 
+Volets latéraux de l'écran d'analyse (demandés par Mathieu le 2026-12-18) :
+- `AnalysisPanels.kt` : `SidePanelsState` (ouverture des deux volets, qui suit le doigt puis s'ouvre ou se referme), geste `panelSwipe` sous l'échiquier, `SidePanels` (voile, volet Bilan à gauche, volet Coups à droite, retour d'Android).
+- Écran principal allégé : commentaire, variante, « Réessayer tes erreurs » ; lignes de coups communes à la partie et à la variante (`MoveRow`).
+- Tests `SidePanelsStateTest` (horloge d'images factice pour les animations) ; captures des volets (clair, sombre, grande police).
+
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
 
 Demandées par Mathieu : même système que PatrimoinePlus.
