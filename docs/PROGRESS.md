@@ -31,7 +31,7 @@ Demandées par Mathieu : même système que PatrimoinePlus.
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
 | 5 | Mode de jeu « Mes erreurs » | faite, validée le 2026-12-11 |
 | 6 | Vérification complète, test sur le téléphone avec accord | faite, validée le 2026-12-11 (build complet vert, test sur le S24 par Mathieu) |
-| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; reste l'archivage d'AnalyzePlus |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; dépôt AnalyzePlus supprimé par Mathieu au lieu d'être archivé (son historique n'est plus consultable) |
 
 Version : `chessplus.version` passée à 3.0.0 (trois nombres, comme 2.0.0 ; le plan disait « 3.0 ») et `chessplus.versionCode` à 4 juste avant la fusion de `fusion-analyse` dans `main`.
 

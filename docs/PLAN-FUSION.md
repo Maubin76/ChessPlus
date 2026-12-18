@@ -2,8 +2,10 @@
 
 Copie du plan rédigé dans le dépôt AnalyzePlus (`https://github.com/Maubin76/AnalyzePlus`, commit `ca598cf`, fichier `PLAN-FUSION.md`), reprise ici le 2026-12-10 pour que ChessPlus garde ses références une fois AnalyzePlus archivé. Il fait foi pour la fusion ; l'avancement est suivi dans `docs/PROGRESS.md`.
 
+> **Mise à jour du 2026-12-18.** Fusion publiée en 3.0.0 le 2026-12-11. Mathieu a finalement **supprimé** le dépôt AnalyzePlus au lieu de l'archiver (décision du 2026-12-11) : le lien ci-dessus ne mène plus nulle part et l'historique git d'AnalyzePlus n'est plus consultable en ligne (décision 6). ChessPlus garde le code repris, les données de calibrage et ce plan.
+
 Rédigé le 10 décembre 2026. Objectif : une seule application, **ChessPlus**, qui garde tout ce qu'elle fait
-(puzzles hors connexion) et gagne l'analyse des parties Chess.com d'AnalyzePlus. AnalyzePlus est archivé à la fin.
+(puzzles hors connexion) et gagne l'analyse des parties Chess.com d'AnalyzePlus. AnalyzePlus est archivé à la fin (finalement supprimé, voir la mise à jour ci-dessus).
 
 ## 1. Pourquoi ChessPlus accueille AnalyzePlus
 
@@ -38,7 +40,7 @@ ranger le code d'analyse dans l'architecture multiplateforme et dans la base Roo
 6. **Historique git d'AnalyzePlus : non importé (option A).** Le code d'AnalyzePlus est copié dans ChessPlus et
    adapté ; le premier commit qui le reprend cite le dépôt d'origine (`https://github.com/Maubin76/AnalyzePlus`)
    et le commit de départ. À la fin, le dépôt AnalyzePlus est archivé sur GitHub (lecture seule) : tout son
-   historique y reste consultable.
+   historique y reste consultable. *(Finalement, dépôt supprimé : historique non conservé.)*
 7. **Version : ChessPlus passe en 3.0** à la fusion dans `main` de la branche d'implémentation de l'analyse
    (`fusion-analyse`), en changeant `chessplus.version` à la main juste avant ; la CI publie alors la 3.0
    telle quelle.
@@ -170,7 +172,7 @@ Nouveau mode de la partie puzzles (décision 3), dans la liste « Modes de jeu �
 - Juste avant la fusion : `chessplus.version=3.0` (et `chessplus.versionCode` + 1) dans `gradle.properties`
   (décision 7).
 - Fusion de `fusion-analyse` dans `main` de ChessPlus **avec ton accord** : la CI publie la release 3.0.
-- AnalyzePlus : `README.md` qui renvoie vers ChessPlus, puis dépôt archivé sur GitHub. Désinstaller
+- AnalyzePlus : `README.md` qui renvoie vers ChessPlus, puis dépôt archivé sur GitHub *(finalement supprimé par Mathieu)*. Désinstaller
   AnalyzePlus du téléphone (les deux applications ont des identifiants différents et cohabiteraient sinon).
 
 Durée estimée : **9 à 10 jours de travail**, surtout dans les étapes 2, 4 et 5.

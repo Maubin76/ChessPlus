@@ -1,6 +1,6 @@
 # ChessPlus
 
-Application Android d'entraînement aux puzzles d'échecs, hors connexion, à partir de la base Lichess. Version publiée : 3.0.0, avec l'analyse des parties Chess.com par Stockfish (V2 en 2.0.0, V1 en 1.0).
+Application Android d'entraînement aux puzzles d'échecs, hors connexion, à partir de la base Lichess. Version publiée : 3.1.0 (mises à jour proposées depuis GitHub) ; l'analyse des parties Chess.com par Stockfish est arrivée en 3.0.0 (V2 en 2.0.0, V1 en 1.0).
 
 - Spécification de référence : [docs/SPEC.md](docs/SPEC.md). À lire en entier avant toute tâche.
 - État d'avancement et décisions : [docs/PROGRESS.md](docs/PROGRESS.md). À tenir à jour à chaque étape.
@@ -20,7 +20,7 @@ Application Android d'entraînement aux puzzles d'échecs, hors connexion, à pa
 - Travailler sur une branche dédiée (jamais directement sur `main`), et y pousser. La fusion d'AnalyzePlus (`fusion-analyse`, [docs/PLAN-FUSION.md](docs/PLAN-FUSION.md)) est publiée en 3.0.0.
 - La CI ne se déclenche que sur `main` (choix de Mathieu) : sur une branche de travail, vérifier avec `./gradlew build`.
 - Toute mise à jour de `main`, même forcée, publie une release par la CI : ne rien fusionner dans `main` ni publier sans l'accord explicite de Mathieu.
-- Version dans `gradle.properties` (`chessplus.version`, `chessplus.versionCode`) : publiée telle quelle si son tag n'existe pas, sinon augmentée par la CI (2.0.0 → 2.1.0).
+- Version dans `gradle.properties` (`chessplus.version`, `chessplus.versionCode`) : publiée telle quelle si son tag n'existe pas, sinon augmentée par la CI (3.0.0 → 3.1.0).
 
 ## Design system
 
