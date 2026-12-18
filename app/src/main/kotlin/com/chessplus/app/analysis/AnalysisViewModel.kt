@@ -6,16 +6,25 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.chessplus.analysis.chesscom.ChessComException
+import com.chessplus.analysis.engine.Engine
+import com.chessplus.analysis.engine.EngineException
 import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.review.AnalysisPass
+import com.chessplus.analysis.review.GameAnalyzer
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.GameReviewer
 import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.AppContainer
+import com.chessplus.app.game.PendingPromotion
 import com.chessplus.core.chesscom.GameKind
 import com.chessplus.core.chesscom.GameReference
+import com.chessplus.core.model.Move
+import com.chessplus.core.model.PieceType
+import com.chessplus.core.model.Square
+import com.chessplus.core.rules.defaultChessRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +60,11 @@ enum class EngineError {
  * @property provisional vrai tant que le bilan vient de la passe rapide (affinage en cours ou interrompu).
  * @property username pseudo Chess.com des réglages (camp du joueur pour « Réessayer tes erreurs »).
  * @property solved coups fautifs de la partie déjà retrouvés dans le mode « Mes erreurs ».
+ * @property variant variante explorée sur l'échiquier, ou null : [selectedPly] désigne alors une position de la variante.
+ * @property selected pièce sélectionnée pour jouer un coup de variante, ou null.
+ * @property targets cases où la pièce sélectionnée peut aller.
+ * @property promotion promotion en attente du choix de la pièce, ou null.
+ * @property variantError vrai si le moteur n'a pas pu analyser la variante.
  */
 data class AnalysisUiState(
 	val game: Game? = null,
@@ -67,6 +81,11 @@ data class AnalysisUiState(
 	val provisional: Boolean = false,
 	val username: String = "",
 	val solved: Set<Int> = emptySet(),
+	val variant: Variant? = null,
+	val selected: Square? = null,
+	val targets: Set<Square> = emptySet(),
+	val promotion: PendingPromotion? = null,
+	val variantError: Boolean = false,
 ) {
 	/** Nombre de positions à analyser (départ + une par coup), 0 sans partie. */
 	val positionCount: Int
@@ -75,13 +94,36 @@ data class AnalysisUiState(
 	/** Vrai si toutes les positions de la partie sont analysées. */
 	val analysisComplete: Boolean
 		get() = positionCount > 0 && analysis.size == positionCount
+
+	/** Partie affichée : la variante explorée, sinon la partie. */
+	val shownGame: Game?
+		get() = variant?.game ?: game
+
+	/** Analyses de la partie affichée. */
+	val shownAnalysis: List<PositionAnalysis>
+		get() = variant?.analysis ?: analysis
+
+	/** Bilan de la partie affichée (coups déjà analysés de la variante), ou null. */
+	val shownReview: GameReview?
+		get() = if (variant != null) variant.review else review
+
+	/** Vrai si l'échiquier accepte des coups de variante : partie entièrement analysée. */
+	val canExplore: Boolean
+		get() = analysisComplete
 }
+
+/**
+ * Position (FEN) d'une partie après [inPly] demi-coups.
+ */
+fun fenAt(inGame: Game, inPly: Int): String = if (inPly == 0) inGame.initialFen else inGame.moves[inPly - 1].fenAfter
 
 /**
  * ViewModel de l'écran d'analyse d'une partie (repris d'AnalyzePlus) : relit une partie déjà analysée,
  * ou confie à la file d'analyse de l'application la partie choisie dans l'onglet Analyse (téléchargée
  * de nouveau après la mort du processus) et suit son avancement. L'analyse continue quand l'écran
- * est quitté ; la partie est relue depuis la base une fois enregistrée.
+ * est quitté ; la partie est relue depuis la base une fois enregistrée. Une fois la partie analysée,
+ * des coups joués sur l'échiquier ouvrent une variante, analysée position par position par un
+ * moteur propre à l'écran (arrêté quand l'écran est quitté).
  *
  * @property container dépendances de l'application.
  * @property gameId identifiant Chess.com de la partie.
@@ -102,6 +144,15 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 
 	/** Vrai si l'écran attend l'analyse de sa partie par la file. */
 	private var tracking = false
+
+	/** Analyse de la variante en cours. */
+	private var variantJob: Job? = null
+
+	/** Moteur des variantes, lancé au premier coup de variante. */
+	private var variantEngine: Engine? = null
+
+	/** Suite du moteur en train d'être jouée depuis le commentaire. */
+	private var lineJob: Job? = null
 
 	init {
 		load()
@@ -225,7 +276,198 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Affiche une position de la partie (nombre de demi-coups joués, ramené entre 0 et le nombre de coups).
 	 */
 	fun selectPly(inPly: Int) {
-		mutableState.update { vState -> vState.copy(selectedPly = inPly.coerceIn(0, vState.game?.moves?.size ?: 0)) }
+		stopBestLine()
+		mutableState.update { vState ->
+			// Dans une variante : de l'embranchement à son dernier coup.
+			val vVariant = vState.variant
+			val vRange = if (vVariant != null) vVariant.branchPly..vVariant.lastPly else 0..(vState.game?.moves?.size ?: 0)
+			vState.copy(selectedPly = inPly.coerceIn(vRange.first, vRange.last), selected = null, targets = emptySet(), promotion = null)
+		}
+	}
+
+	/**
+	 * Affiche une position de la partie elle-même (liste des coups, graphique), en quittant la variante.
+	 */
+	fun selectGamePly(inPly: Int) {
+		stopBestLine()
+		leaveVariant()
+		selectPly(inPly)
+	}
+
+	/**
+	 * Quitte la variante et revient à la partie, à la position de l'embranchement.
+	 */
+	fun exitVariant() {
+		stopBestLine()
+		val vBranch = mutableState.value.variant?.branchPly ?: return
+		leaveVariant()
+		selectPly(vBranch)
+	}
+
+	/**
+	 * Oublie la variante et arrête son analyse.
+	 */
+	private fun leaveVariant() {
+		variantJob?.cancel()
+		variantJob = null
+		mutableState.update { it.copy(variant = null, variantError = false, selected = null, targets = emptySet(), promotion = null) }
+	}
+
+	/**
+	 * Toucher une case : sélectionne une pièce du camp au trait, ou joue la pièce sélectionnée vers cette case.
+	 */
+	fun onSquareTap(inSquare: Square) {
+		stopBestLine()
+		val vState = mutableState.value
+		if (!vState.canExplore) return
+		val vFrom = vState.selected
+		if (vFrom != null && inSquare in vState.targets) {
+			attemptMove(vFrom, inSquare)
+			return
+		}
+		select(if (inSquare != vFrom) inSquare else null)
+	}
+
+	/**
+	 * Début d'un glissement : sélectionne la pièce glissée si elle est au camp au trait.
+	 */
+	fun onDragStart(inSquare: Square) {
+		stopBestLine()
+		if (mutableState.value.canExplore) select(inSquare)
+	}
+
+	/**
+	 * Fin d'un glissement : joue le coup si la case d'arrivée est permise.
+	 */
+	fun onDrop(inFrom: Square, inTo: Square?) {
+		if (inTo != null && inTo in mutableState.value.targets) attemptMove(inFrom, inTo) else select(null)
+	}
+
+	/**
+	 * Termine une promotion avec la pièce choisie.
+	 */
+	fun onPromotionChosen(inType: PieceType) {
+		val vPromotion = mutableState.value.promotion ?: return
+		play(Move(vPromotion.from, vPromotion.to, inType))
+	}
+
+	/**
+	 * Annule une promotion.
+	 */
+	fun onPromotionDismissed() {
+		select(null)
+	}
+
+	/**
+	 * Commentaire touché : revient à la position d'où part sa suite (avant le coup s'il est imparfait),
+	 * puis joue en variante les coups de la suite du moteur, un par seconde ; touché pendant la lecture,
+	 * l'arrête. La variante reste ensuite affichée (« Revenir à la partie »).
+	 */
+	fun playBestLine() {
+		if (lineJob?.isActive == true) {
+			stopBestLine()
+			return
+		}
+		val vState = mutableState.value
+		if (!vState.canExplore) return
+		val vLine = Variants.bestLine(vState.shownAnalysis, vState.shownReview, vState.selectedPly) ?: return
+		lineJob = viewModelScope.launch {
+			// Position de départ hors de la variante affichée : retour à la partie.
+			val vVariant = mutableState.value.variant
+			if (vVariant != null && vLine.startPly < vVariant.branchPly) leaveVariant()
+			mutableState.update { it.copy(selectedPly = vLine.startPly, selected = null, targets = emptySet(), promotion = null) }
+			for (vUci in vLine.moves) {
+				delay(kLineStepMs)
+				// Suite du moteur illisible dans la position : lecture arrêtée là.
+				try {
+					play(Move.fromUci(vUci))
+				} catch (_: IllegalArgumentException) {
+					return@launch
+				}
+			}
+		}
+	}
+
+	/**
+	 * Arrête la lecture de la suite du moteur (la position atteinte reste affichée).
+	 */
+	private fun stopBestLine() {
+		lineJob?.cancel()
+		lineJob = null
+	}
+
+	/**
+	 * Sélectionne une pièce du camp au trait (ou rien) dans la position affichée.
+	 */
+	private fun select(inSquare: Square?) {
+		val vState = mutableState.value
+		val vGame = vState.shownGame ?: return
+		val vPosition = defaultChessRules().positionFromFen(fenAt(vGame, vState.selectedPly))
+		val vMoves = inSquare?.let { vPosition.legalMovesFrom(it) }.orEmpty()
+		val vKeep = inSquare != null && vMoves.isNotEmpty()
+		mutableState.update { it.copy(selected = if (vKeep) inSquare else null, targets = if (vKeep) vMoves.map { vMove -> vMove.to }.toSet() else emptySet(), promotion = null) }
+	}
+
+	/**
+	 * Joue un coup de variante, ou ouvre le choix de la pièce pour une promotion.
+	 */
+	private fun attemptMove(inFrom: Square, inTo: Square) {
+		val vState = mutableState.value
+		val vGame = vState.shownGame ?: return
+		val vPosition = defaultChessRules().positionFromFen(fenAt(vGame, vState.selectedPly))
+		val vPromotes = vPosition.legalMovesFrom(inFrom).any { it.to == inTo && it.promotion != null }
+		if (vPromotes) {
+			val vColor = vPosition.pieceAt(inFrom)?.color ?: return
+			mutableState.update { it.copy(promotion = PendingPromotion(inFrom, inTo, vColor)) }
+			return
+		}
+		play(Move(inFrom, inTo))
+	}
+
+	/**
+	 * Joue un coup dans la position affichée : avance si c'est le coup suivant, sinon crée ou prolonge la
+	 * variante, puis lance son analyse.
+	 */
+	private fun play(inMove: Move) {
+		val vState = mutableState.value
+		val vGame = vState.game ?: return
+		val vStep = Variants.play(vGame, vState.analysis, vState.variant, vState.selectedPly, inMove.toUci())
+		if (vStep.variant == null) variantJob?.cancel()
+		mutableState.update { it.copy(variant = vStep.variant, selectedPly = vStep.ply, selected = null, targets = emptySet(), promotion = null, variantError = false) }
+		if (vStep.variant != null && vStep.variant != vState.variant) analyzeVariant()
+	}
+
+	/**
+	 * Analyse les positions de la variante qui ne le sont pas encore, une par une (vitesse des réglages),
+	 * et met à jour son bilan après chacune ; arrêtée si la variante change.
+	 */
+	private fun analyzeVariant() {
+		variantJob?.cancel()
+		variantJob = viewModelScope.launch {
+			val vSpeed = container.settingsStore.settings.value.analysisSpeed
+			val vReviewer = GameReviewer(container.openingBook())
+			while (true) {
+				val vVariant = mutableState.value.variant ?: return@launch
+				if (vVariant.complete) {
+					if (vVariant.review == null) mutableState.update { it.copy(variant = vVariant.copy(review = withContext(Dispatchers.Default) { Variants.review(vVariant, vReviewer) })) }
+					return@launch
+				}
+				val vPosition = try {
+					val vEngine = variantEngine ?: container.startEngine().also { variantEngine = it }
+					GameAnalyzer(vEngine).analyzePosition(vVariant.game, vVariant.analysis.size, vSpeed.depth, GameAnalyzer.kDefaultLineCount, vSpeed.maxTimeMs)
+				} catch (_: EngineException) {
+					variantEngine?.close()
+					variantEngine = null
+					mutableState.update { it.copy(variantError = true) }
+					return@launch
+				}
+				val vNext = vVariant.copy(analysis = vVariant.analysis + vPosition)
+				val vReviewed = vNext.copy(review = withContext(Dispatchers.Default) { Variants.review(vNext, vReviewer) })
+				// Variante changée pendant l'analyse : résultat oublié (la nouvelle analyse a déjà été lancée).
+				if (mutableState.value.variant?.game != vVariant.game) return@launch
+				mutableState.update { it.copy(variant = vReviewed) }
+			}
+		}
 	}
 
 	/**
@@ -244,13 +486,20 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	/**
-	 * Écran définitivement quitté : l'analyse continue dans la file, en arrière-plan.
+	 * Écran définitivement quitté : l'analyse continue dans la file, en arrière-plan ; le moteur des
+	 * variantes est arrêté.
 	 */
 	override fun onCleared() {
 		queue.unfocus(gameId)
+		variantJob?.cancel()
+		variantEngine?.close()
+		variantEngine = null
 	}
 
 	companion object {
+		/** Intervalle entre deux coups de la suite jouée depuis le commentaire. */
+		private const val kLineStepMs = 1_000L
+
 		/**
 		 * Retourne la fabrique du ViewModel.
 		 */

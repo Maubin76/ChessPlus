@@ -16,12 +16,16 @@ import com.chessplus.analysis.review.PositionAnalysis
 import com.chessplus.app.analysis.AnalysisActions
 import com.chessplus.app.analysis.AnalysisContent
 import com.chessplus.app.analysis.AnalysisHomeActions
+import com.chessplus.app.analysis.AnalysisPanel
 import com.chessplus.app.analysis.AnalysisHomeContent
 import com.chessplus.app.analysis.AnalysisHomeUiState
 import com.chessplus.app.analysis.AnalysisQueueState
 import com.chessplus.app.analysis.AnalysisUiState
 import com.chessplus.app.analysis.QueueProgress
+import com.chessplus.app.analysis.Variant
+import com.chessplus.app.analysis.Variants
 import com.chessplus.app.ui.theme.ChessPlusTheme
+import com.chessplus.core.model.Square
 import com.chessplus.core.rules.kStandardFen
 import com.chessplus.data.analysis.AnalyzedGameSummary
 
@@ -124,6 +128,72 @@ fun AnalysisHomeLoadingShot() = ChessPlusTheme(inDarkTheme = true) {
 @Composable
 fun AnalysisHomeLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
 	AnalysisHomeContent(AnalysisHomeUiState(username = "Morphy", recentGames = kRecent, analyzed = kAnalyzed), kNow, kHomeActions)
+}
+
+/**
+ * Variante de la partie de l'Opéra : 3. Bc4 au lieu de 3. d4, puis 3… Bg4 ?, qui permet 4. Nxe5 (piège de Légal).
+ */
+private val kOperaVariant: Variant = run {
+	val vBranch = assertNotNullVariant(Variants.play(kOpera, kOperaAnalysis, null, 4, "f1c4").variant)
+	val vAfterBishop = assertNotNullVariant(Variants.play(kOpera, kOperaAnalysis, vBranch, 5, "c8g4").variant)
+	val vAnalysis = vAfterBishop.analysis + listOf(
+		PositionAnalysis(5, Score.Centipawns(40), "g8f6", listOf(EngineLine(1, 20, Score.Centipawns(40), listOf("g8f6", "d2d3", "f8e7")), EngineLine(2, 20, Score.Centipawns(210), listOf("c8g4")))),
+		PositionAnalysis(6, Score.Centipawns(210), "f3e5", listOf(EngineLine(1, 20, Score.Centipawns(210), listOf("f3e5", "d6e5", "d1g4")))),
+	)
+	val vVariant = vAfterBishop.copy(analysis = vAnalysis)
+	vVariant.copy(review = Variants.review(vVariant, GameReviewer(null)))
+}
+
+/**
+ * Variante attendue (capture) : échoue tout de suite si le coup ne crée pas de variante.
+ */
+private fun assertNotNullVariant(inVariant: Variant?): Variant = requireNotNull(inVariant) { "variante attendue" }
+
+/** Variante explorée : 3… Bg4 ?, flèche verte du meilleur coup, flèche bleue de 4. Nxe5, carte « Variante ». */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisVariantShot() = ChessPlusTheme {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6, variant = kOperaVariant), true, kAnalysisActions)
+}
+
+/** Variante explorée en grande police, pièce sélectionnée (coups possibles). */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun AnalysisVariantLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
+	AnalysisContent(
+		AnalysisUiState(
+			kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6, variant = kOperaVariant,
+			selected = Square.fromAlgebraic("f3"), targets = setOf("e5", "d4", "h4", "g5", "g1").map { Square.fromAlgebraic(it) }.toSet(),
+		),
+		true,
+		kAnalysisActions,
+	)
+}
+
+/** Volet Bilan ouvert, sur l'imprécision 3… Bg4. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisReviewPanelShot() = ChessPlusTheme {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Review)
+}
+
+/** Volet Coups ouvert, sur l'imprécision 3… Bg4. */
+@PreviewTest
+@DesignPreviews
+@Composable
+fun AnalysisMovesPanelShot() = ChessPlusTheme {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Moves)
+}
+
+/** Volet Bilan en grande police. */
+@PreviewTest
+@Preview(name = "Grande police", device = kDevice, showSystemUi = true, fontScale = 1.3f)
+@Composable
+fun AnalysisReviewPanelLargeFontShot() = ChessPlusTheme(inDarkTheme = false) {
+	AnalysisContent(AnalysisUiState(kOpera, analysis = kOperaAnalysis, review = kOperaReview, selectedPly = 6), true, kAnalysisActions, AnalysisPanel.Review)
 }
 
 /** Partie fictive tirée d'une des dernières parties (sans coups : seuls les joueurs comptent dans la file). */

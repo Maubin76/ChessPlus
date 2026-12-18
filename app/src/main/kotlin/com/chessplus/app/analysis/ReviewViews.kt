@@ -44,7 +44,9 @@ import com.chessplus.analysis.review.CommentLine
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.MoveClass
 import com.chessplus.analysis.review.MoveComment
+import com.chessplus.analysis.review.RatingEstimate
 import com.chessplus.app.R
+import com.chessplus.app.ui.components.formatRating
 import com.chessplus.app.ui.theme.ChessPlusTheme
 
 /*
@@ -115,15 +117,22 @@ fun MoveClassBadge(inClass: MoveClass, inSize: Dp = 18.dp, inMuted: Boolean = fa
 
 /**
  * Commentaire du coup affiché, dans la carte de retour de ChessPlus : filet de la couleur de la
- * classification, verdict de la même couleur, coup joué, meilleur coup et variante.
+ * classification, verdict de la même couleur, coup joué, meilleur coup et variante ; touchable si
+ * [inOnClick] est donné (jouer la suite).
  */
 @Composable
-fun CommentCard(inComment: MoveComment) {
+fun CommentCard(inComment: MoveComment, inOnClick: (() -> Unit)? = null) {
 	val vColors = ChessPlusTheme.colors
 	val vClassColor = ChessPlusTheme.moveClasses[inComment.moveClass]
 	val vShape = RoundedCornerShape(ChessPlusTheme.radius.radiusMd)
 	Column(
-		Modifier.fillMaxWidth().clip(vShape).background(vColors.surfaceRaised).border(1.dp, vClassColor, vShape).padding(horizontal = 12.dp, vertical = 10.dp),
+		Modifier
+			.fillMaxWidth()
+			.clip(vShape)
+			.background(vColors.surfaceRaised)
+			.border(1.dp, vClassColor, vShape)
+			.then(if (inOnClick != null) Modifier.clickable(onClick = inOnClick) else Modifier)
+			.padding(horizontal = 12.dp, vertical = 10.dp),
 		verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {
@@ -168,7 +177,8 @@ fun SideSquare(inWhite: Boolean, inSize: Dp = 10.dp) {
 }
 
 /**
- * Précision des deux joueurs : deux tuiles séparées par un filet (grille de chiffres de ChessPlus).
+ * Précision des deux joueurs : deux tuiles séparées par un filet (grille de chiffres de ChessPlus),
+ * avec le classement estimé sur la partie sous la précision ([RatingEstimate], ancré sur le classement Chess.com).
  */
 @Composable
 fun AccuracyTiles(inGame: Game, inReview: GameReview) {
@@ -182,6 +192,10 @@ fun AccuracyTiles(inGame: Game, inReview: GameReview) {
 					Text(vPlayer.name, style = ChessPlusTheme.typography.small, color = vColors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 				}
 				Text(vAccuracy?.let(::formatAccuracy) ?: "–", style = ChessPlusTheme.typography.stat, color = vColors.ink, maxLines = 1)
+				RatingEstimate.estimate(vPlayer.rating, vAccuracy)?.let { vEstimate ->
+					Text(stringResource(R.string.analysis_estimated_rating), style = ChessPlusTheme.typography.small, color = vColors.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+					Text(formatRating(vEstimate), style = ChessPlusTheme.typography.moves, color = vColors.ink, maxLines = 1)
+				}
 			}
 		}
 	}

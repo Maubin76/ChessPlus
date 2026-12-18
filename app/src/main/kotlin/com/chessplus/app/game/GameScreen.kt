@@ -741,10 +741,10 @@ private fun Actions(
 }
 
 /**
- * Choix de la pièce de promotion, par-dessus l'échiquier.
+ * Choix de la pièce de promotion, par-dessus l'échiquier (puzzles et variantes de l'analyse).
  */
 @Composable
-private fun PromotionDialog(inColor: Color, inOnChoose: (PieceType) -> Unit, inOnDismiss: () -> Unit) {
+internal fun PromotionDialog(inColor: Color, inOnChoose: (PieceType) -> Unit, inOnDismiss: () -> Unit) {
 	val vColors = ChessPlusTheme.colors
 	val vShape = RoundedCornerShape(ChessPlusTheme.radius.radiusMd)
 	Box(

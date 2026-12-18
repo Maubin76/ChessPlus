@@ -99,11 +99,12 @@ class GameAnalyzer(private val engine: Engine) {
 	}
 
 	/**
-	 * Analyse la position obtenue après [inPly] demi-coups ; évaluations ramenées au point de vue des blancs.
+	 * Analyse la position obtenue après [inPly] demi-coups ; évaluations ramenées au point de vue des
+	 * blancs (aussi utilisée pour les variantes explorées sur l'écran d'analyse).
 	 *
 	 * @throws EngineException si le moteur ne donne aucune évaluation.
 	 */
-	private suspend fun analyzePosition(inGame: Game, inPly: Int, inDepth: Int, inLineCount: Int, inMaxTimeMs: Long?): PositionAnalysis {
+	suspend fun analyzePosition(inGame: Game, inPly: Int, inDepth: Int, inLineCount: Int, inMaxTimeMs: Long?): PositionAnalysis {
 		val vMoves = inGame.moves.subList(0, inPly).map { it.uci }
 		val vResult = engine.analyze(inGame.initialFen, vMoves, inDepth, inLineCount, inMaxTimeMs)
 		val vFen = if (inPly == 0) inGame.initialFen else inGame.moves[inPly - 1].fenAfter

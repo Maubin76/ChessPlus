@@ -1,5 +1,30 @@
 # Avancement de ChessPlus
 
+## Détails de l'analyse (2026-12-17, branche `new-features`)
+
+Demandés par Mathieu : classement estimé de chaque joueur sur la partie, flèche bleue de la meilleure réponse de l'adversaire après une faute.
+- `:analysis` `RatingEstimate` : estimation ancrée sur le classement (choix de Mathieu ; la précision seule prédit le classement à ± 1 000 points sur les 100 parties de calibrage). Tests `RatingEstimateTest`.
+- Bilan (`AccuracyTiles`) : « Classement estimé » sous la précision.
+- `ChessBoard` : `inReplyArrows` en bleu (`MoveClassColors.reply`), flèches opposées décalées ; écran d'analyse : réponse de l'adversaire (meilleur coup de la position après le coup joué) sur imprécision, erreur, occasion manquée et gaffe.
+- Captures de l'analyse refaites.
+
+Exploration de variantes (demandée par Mathieu le 2026-12-18) :
+- `Variant` / `Variants` (app) : une variante est une partie (coups de la partie jusqu'à l'embranchement, puis ceux joués), analysée et classée par les outils de la partie (`GameAnalyzer.analyzePosition`, devenue publique, et `GameReviewer` sur la partie tronquée aux positions analysées).
+- `AnalysisViewModel` : sélection, glissement, promotion, coup joué (avance, ouvre, prolonge ou remplace la variante, ou revient à la partie), analyse position par position par un moteur dédié (annulée si la variante change), « Revenir à la partie ».
+- Écran : échiquier interactif une fois l'analyse complète, carte « Variante », navigation limitée à la variante, choix de la promotion partagé avec l'écran de jeu (`PromotionDialog` interne).
+- Tests `VariantTest` (suivre la partie, ouvrir, prolonger, remplacer, revenir, coup illégal, bilan des coups analysés) ; captures de la variante (clair, sombre, grande police avec pièce sélectionnée).
+
+Volets latéraux de l'écran d'analyse (demandés par Mathieu le 2026-12-18) :
+- `AnalysisPanels.kt` : `SidePanelsState` (ouverture des deux volets, qui suit le doigt puis s'ouvre ou se referme), geste `panelSwipe` sous l'échiquier, `SidePanels` (voile, volet Bilan à gauche, volet Coups à droite, retour d'Android).
+- Écran principal allégé : commentaire, variante, « Réessayer tes erreurs » ; lignes de coups communes à la partie et à la variante (`MoveRow`).
+- Toucher un coup ou le graphique dans un volet affiche la position et referme le volet.
+
+Suite du commentaire jouée en variante (demandée par Mathieu le 2026-12-18, option 1) :
+- `Variants.bestLine` : position de départ et 4 demi-coups de la suite du moteur ; `kTopClasses` partagé.
+- `AnalysisViewModel.playBestLine` : retour à la position de départ, puis un coup par seconde par le chemin des variantes (`play`) ; arrêtée par un nouveau toucher du commentaire, l'échiquier, la navigation ou un coup de la partie, ou par un coup refusé.
+- Commentaire touchable une fois la partie analysée ; test `VariantTest.bestLine`.
+- Tests `SidePanelsStateTest` (horloge d'images factice pour les animations) ; captures des volets (clair, sombre, grande police).
+
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)
 
 Demandées par Mathieu : même système que PatrimoinePlus.
@@ -23,7 +48,7 @@ Demandées par Mathieu : même système que PatrimoinePlus.
 | 4 | Interface : onglet Analyse, écran d'analyse sur l'échiquier de ChessPlus, partage depuis Chess.com, captures | faite, validée le 2026-12-10 |
 | 5 | Mode de jeu « Mes erreurs » | faite, validée le 2026-12-11 |
 | 6 | Vérification complète, test sur le téléphone avec accord | faite, validée le 2026-12-11 (build complet vert, test sur le S24 par Mathieu) |
-| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; reste l'archivage d'AnalyzePlus |
+| 7 | README, crédits, version 3.0, fusion dans `main` avec accord, archivage d'AnalyzePlus | README, visuels et crédits faits le 2026-12-11 (nouvelle icône, section « Analyser tes parties », mode « Mes erreurs », Stockfish et ouvertures Lichess) ; version 3.0.0 (code 4) et fusion dans `main` le 2026-12-11 avec l'accord de Mathieu ; dépôt AnalyzePlus supprimé par Mathieu au lieu d'être archivé (son historique n'est plus consultable) |
 
 Version : `chessplus.version` passée à 3.0.0 (trois nombres, comme 2.0.0 ; le plan disait « 3.0 ») et `chessplus.versionCode` à 4 juste avant la fusion de `fusion-analyse` dans `main`.
 

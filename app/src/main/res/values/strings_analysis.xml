@@ -64,6 +64,13 @@
 	<string name="analysis_flip">Retourner l’échiquier</string>
 	<string name="analysis_loading">Chargement de la partie…</string>
 	<string name="analysis_review">Bilan</string>
+	<string name="analysis_panel_waiting">Le bilan apparaît une fois l’analyse terminée.</string>
+	<string name="analysis_variant_hint">Joue un coup sur l’échiquier pour explorer une variante, ou touche le commentaire pour voir la suite.</string>
+	<string name="analysis_variant_title">Variante</string>
+	<string name="analysis_variant_running">Analyse…</string>
+	<string name="analysis_variant_exit">Revenir à la partie</string>
+	<string name="analysis_variant_move">Variante %1$d/%2$d</string>
+	<string name="analysis_estimated_rating">Classement estimé</string>
 	<string name="analysis_review_provisional">Bilan provisoire</string>
 	<string name="analysis_moves">Coups</string>
 	<string name="analysis_running">Analyse rapide</string>
