@@ -80,6 +80,25 @@ class VariantTest {
 	}
 
 	/**
+	 * Suite à jouer : depuis la position avant un coup imparfait, depuis la position obtenue après un bon
+	 * coup, quatre demi-coups au plus ; rien pour la position de départ ou un coup pas encore classé.
+	 */
+	@Test
+	fun bestLine() {
+		val vLine = listOf("g1f3", "b8c6", "f1b5", "a7a6", "b5a4")
+		val vAnalysis = listOf(position(0, "e2e4"), position(1, "e7e5"), position(2, "g1f3").copy(lines = listOf(EngineLine(1, 18, Score.Centipawns(30), vLine))), position(3, "b8c6"))
+		val vVariant = assertNotNull(Variants.play(kGame, kAnalysis, null, 2, "f1c4").variant)
+		val vAnalyzed = vVariant.copy(analysis = vAnalysis.take(3) + position(3, "g8f6", -300))
+		val vReview = Variants.review(vAnalyzed, GameReviewer(null))
+		// 3. Bc4 est une gaffe : la meilleure suite part de la position avant le coup.
+		assertEquals(BestLine(2, vLine.take(4)), Variants.bestLine(vAnalyzed.analysis, vReview, 3))
+		// 2… e5 est le meilleur coup : la suite prévue part de la position obtenue.
+		assertEquals(2, Variants.bestLine(vAnalyzed.analysis, vReview, 2)?.startPly)
+		assertNull(Variants.bestLine(vAnalyzed.analysis, vReview, 0))
+		assertNull(Variants.bestLine(vAnalyzed.analysis, vReview, 4))
+	}
+
+	/**
 	 * Un coup illégal est refusé.
 	 */
 	@Test

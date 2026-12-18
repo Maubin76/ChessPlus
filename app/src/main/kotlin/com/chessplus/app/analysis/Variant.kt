@@ -4,6 +4,7 @@ import com.chessplus.analysis.game.Game
 import com.chessplus.analysis.game.GameReplay
 import com.chessplus.analysis.review.GameReview
 import com.chessplus.analysis.review.GameReviewer
+import com.chessplus.analysis.review.MoveClass
 import com.chessplus.analysis.review.PositionAnalysis
 
 /**
@@ -34,10 +35,37 @@ data class Variant(val branchPly: Int, val game: Game, val analysis: List<Positi
  */
 data class VariantStep(val variant: Variant?, val ply: Int)
 
+/** Classifications pour lesquelles le coup joué est au moins aussi bon que celui du moteur. */
+val kTopClasses = setOf(MoveClass.Brilliant, MoveClass.Great, MoveClass.Best, MoveClass.Book)
+
+/**
+ * Suite du moteur à jouer depuis le commentaire d'un coup.
+ *
+ * @property startPly position d'où part la suite (avant le coup pour un coup imparfait, après sinon).
+ * @property moves coups de la suite, en notation UCI.
+ */
+data class BestLine(val startPly: Int, val moves: List<String>)
+
 /**
  * Règles des variantes : coup joué, embranchement, bilan des coups analysés.
  */
 object Variants {
+	/** Demi-coups de la suite jouée depuis le commentaire. */
+	const val kBestLineMoves = 4
+
+	/**
+	 * Suite décrite par le commentaire du coup qui mène à la position [inPly] : la meilleure suite depuis la
+	 * position avant le coup s'il est imparfait, la suite prévue depuis la position obtenue sinon ; au plus
+	 * [kBestLineMoves] demi-coups. Null pour la position de départ, un coup pas encore classé ou sans suite.
+	 */
+	fun bestLine(inAnalysis: List<PositionAnalysis>, inReview: GameReview?, inPly: Int): BestLine? {
+		if (inPly < 1) return null
+		val vClass = inReview?.moves?.getOrNull(inPly - 1)?.moveClass ?: return null
+		val vStart = if (vClass in kTopClasses) inPly else inPly - 1
+		val vMoves = inAnalysis.getOrNull(vStart)?.lines?.firstOrNull()?.pv.orEmpty().take(kBestLineMoves)
+		return if (vMoves.isEmpty()) null else BestLine(vStart, vMoves)
+	}
+
 	/**
 	 * Joue le coup [inUci] dans la position [inPly] de la partie affichée (la variante [inVariant] si elle
 	 * existe, sinon la partie [inGame]). Un coup qui suit la ligne affichée avance simplement ; un coup qui

@@ -65,7 +65,7 @@
 	<string name="analysis_loading">Chargement de la partie…</string>
 	<string name="analysis_review">Bilan</string>
 	<string name="analysis_panel_waiting">Le bilan apparaît une fois l’analyse terminée.</string>
-	<string name="analysis_variant_hint">Joue un coup sur l’échiquier pour explorer une variante.</string>
+	<string name="analysis_variant_hint">Joue un coup sur l’échiquier pour explorer une variante, ou touche le commentaire pour voir la suite.</string>
 	<string name="analysis_variant_title">Variante</string>
 	<string name="analysis_variant_running">Analyse…</string>
 	<string name="analysis_variant_exit">Revenir à la partie</string>

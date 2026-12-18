@@ -79,9 +79,6 @@ private val kBoardGap = 4.dp
 /** Hauteur du bandeau d'un joueur. */
 private val kPlayerBarHeight = 40.dp
 
-/** Classifications pour lesquelles le coup joué est au moins aussi bon que celui du moteur. */
-private val kTopClasses = setOf(MoveClass.Brilliant, MoveClass.Great, MoveClass.Best, MoveClass.Book)
-
 /** Classifications qui montrent en bleu la meilleure réponse de l'adversaire, ce qui explique la faute. */
 private val kRefutedClasses = setOf(MoveClass.Inaccuracy, MoveClass.Mistake, MoveClass.Miss, MoveClass.Blunder)
 
@@ -101,6 +98,7 @@ private val kRefutedClasses = setOf(MoveClass.Inaccuracy, MoveClass.Mistake, Mov
  * @property onDrop fin du glissement (case d'arrivée, ou null hors de l'échiquier).
  * @property onPromotion pièce choisie pour une promotion.
  * @property onPromotionDismiss promotion annulée.
+ * @property onPlayLine commentaire touché : joue la suite du moteur en variante (ou l'arrête).
  */
 data class AnalysisActions(
 	val onBack: () -> Unit,
@@ -116,6 +114,7 @@ data class AnalysisActions(
 	val onDrop: (Square, Square?) -> Unit = { _, _ -> },
 	val onPromotion: (PieceType) -> Unit = {},
 	val onPromotionDismiss: () -> Unit = {},
+	val onPlayLine: () -> Unit = {},
 )
 
 /**
@@ -141,6 +140,7 @@ fun AnalysisScreen(inViewModel: AnalysisViewModel, inCoordinates: Boolean, inOnB
 			onDrop = inViewModel::onDrop,
 			onPromotion = inViewModel::onPromotionChosen,
 			onPromotionDismiss = inViewModel::onPromotionDismissed,
+			onPlayLine = inViewModel::playBestLine,
 		),
 	)
 }
@@ -337,7 +337,8 @@ private fun MainList(inGame: Game, inState: AnalysisUiState, inActions: Analysis
 		contentPadding = PaddingValues(horizontal = ChessPlusTheme.spacing.space4, vertical = ChessPlusTheme.spacing.space3),
 		verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2),
 	) {
-		vComment?.let { vText -> item(key = "comment") { CommentCard(vText) } }
+		// Commentaire touché : sa suite est jouée en variante, un coup par seconde.
+		vComment?.let { vText -> item(key = "comment") { CommentCard(vText, inActions.onPlayLine.takeIf { inState.canExplore && vText.line != null }) } }
 		if (vVariant != null) {
 			item(key = "variant") { VariantCard(vVariant, inState, inActions) }
 		} else if (inState.canExplore) {

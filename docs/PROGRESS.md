@@ -18,6 +18,11 @@ Volets latéraux de l'écran d'analyse (demandés par Mathieu le 2026-12-18) :
 - `AnalysisPanels.kt` : `SidePanelsState` (ouverture des deux volets, qui suit le doigt puis s'ouvre ou se referme), geste `panelSwipe` sous l'échiquier, `SidePanels` (voile, volet Bilan à gauche, volet Coups à droite, retour d'Android).
 - Écran principal allégé : commentaire, variante, « Réessayer tes erreurs » ; lignes de coups communes à la partie et à la variante (`MoveRow`).
 - Toucher un coup ou le graphique dans un volet affiche la position et referme le volet.
+
+Suite du commentaire jouée en variante (demandée par Mathieu le 2026-12-18, option 1) :
+- `Variants.bestLine` : position de départ et 4 demi-coups de la suite du moteur ; `kTopClasses` partagé.
+- `AnalysisViewModel.playBestLine` : retour à la position de départ, puis un coup par seconde par le chemin des variantes (`play`) ; arrêtée par un nouveau toucher du commentaire, l'échiquier, la navigation ou un coup de la partie, ou par un coup refusé.
+- Commentaire touchable une fois la partie analysée ; test `VariantTest.bestLine`.
 - Tests `SidePanelsStateTest` (horloge d'images factice pour les animations) ; captures des volets (clair, sombre, grande police).
 
 ## Mises à jour depuis GitHub (2026-12-15, branche `mises-a-jour`)

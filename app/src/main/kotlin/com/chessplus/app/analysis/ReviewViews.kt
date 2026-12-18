@@ -117,15 +117,22 @@ fun MoveClassBadge(inClass: MoveClass, inSize: Dp = 18.dp, inMuted: Boolean = fa
 
 /**
  * Commentaire du coup affiché, dans la carte de retour de ChessPlus : filet de la couleur de la
- * classification, verdict de la même couleur, coup joué, meilleur coup et variante.
+ * classification, verdict de la même couleur, coup joué, meilleur coup et variante ; touchable si
+ * [inOnClick] est donné (jouer la suite).
  */
 @Composable
-fun CommentCard(inComment: MoveComment) {
+fun CommentCard(inComment: MoveComment, inOnClick: (() -> Unit)? = null) {
 	val vColors = ChessPlusTheme.colors
 	val vClassColor = ChessPlusTheme.moveClasses[inComment.moveClass]
 	val vShape = RoundedCornerShape(ChessPlusTheme.radius.radiusMd)
 	Column(
-		Modifier.fillMaxWidth().clip(vShape).background(vColors.surfaceRaised).border(1.dp, vClassColor, vShape).padding(horizontal = 12.dp, vertical = 10.dp),
+		Modifier
+			.fillMaxWidth()
+			.clip(vShape)
+			.background(vColors.surfaceRaised)
+			.border(1.dp, vClassColor, vShape)
+			.then(if (inOnClick != null) Modifier.clickable(onClick = inOnClick) else Modifier)
+			.padding(horizontal = 12.dp, vertical = 10.dp),
 		verticalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space1),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ChessPlusTheme.spacing.space2)) {

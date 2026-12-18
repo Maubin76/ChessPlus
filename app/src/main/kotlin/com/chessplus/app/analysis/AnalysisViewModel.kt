@@ -24,6 +24,7 @@ import com.chessplus.core.model.Square
 import com.chessplus.core.rules.defaultChessRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -150,6 +151,9 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	/** Moteur des variantes, lancé au premier coup de variante. */
 	private var variantEngine: Engine? = null
 
+	/** Suite du moteur en train d'être jouée depuis le commentaire. */
+	private var lineJob: Job? = null
+
 	init {
 		load()
 		viewModelScope.launch { queue.state.collect(::follow) }
@@ -272,6 +276,7 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Affiche une position de la partie (nombre de demi-coups joués, ramené entre 0 et le nombre de coups).
 	 */
 	fun selectPly(inPly: Int) {
+		stopBestLine()
 		mutableState.update { vState ->
 			// Dans une variante : de l'embranchement à son dernier coup.
 			val vVariant = vState.variant
@@ -284,6 +289,7 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Affiche une position de la partie elle-même (liste des coups, graphique), en quittant la variante.
 	 */
 	fun selectGamePly(inPly: Int) {
+		stopBestLine()
 		leaveVariant()
 		selectPly(inPly)
 	}
@@ -292,6 +298,7 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Quitte la variante et revient à la partie, à la position de l'embranchement.
 	 */
 	fun exitVariant() {
+		stopBestLine()
 		val vBranch = mutableState.value.variant?.branchPly ?: return
 		leaveVariant()
 		selectPly(vBranch)
@@ -310,6 +317,7 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Toucher une case : sélectionne une pièce du camp au trait, ou joue la pièce sélectionnée vers cette case.
 	 */
 	fun onSquareTap(inSquare: Square) {
+		stopBestLine()
 		val vState = mutableState.value
 		if (!vState.canExplore) return
 		val vFrom = vState.selected
@@ -324,6 +332,7 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 * Début d'un glissement : sélectionne la pièce glissée si elle est au camp au trait.
 	 */
 	fun onDragStart(inSquare: Square) {
+		stopBestLine()
 		if (mutableState.value.canExplore) select(inSquare)
 	}
 
@@ -347,6 +356,44 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	 */
 	fun onPromotionDismissed() {
 		select(null)
+	}
+
+	/**
+	 * Commentaire touché : revient à la position d'où part sa suite (avant le coup s'il est imparfait),
+	 * puis joue en variante les coups de la suite du moteur, un par seconde ; touché pendant la lecture,
+	 * l'arrête. La variante reste ensuite affichée (« Revenir à la partie »).
+	 */
+	fun playBestLine() {
+		if (lineJob?.isActive == true) {
+			stopBestLine()
+			return
+		}
+		val vState = mutableState.value
+		if (!vState.canExplore) return
+		val vLine = Variants.bestLine(vState.shownAnalysis, vState.shownReview, vState.selectedPly) ?: return
+		lineJob = viewModelScope.launch {
+			// Position de départ hors de la variante affichée : retour à la partie.
+			val vVariant = mutableState.value.variant
+			if (vVariant != null && vLine.startPly < vVariant.branchPly) leaveVariant()
+			mutableState.update { it.copy(selectedPly = vLine.startPly, selected = null, targets = emptySet(), promotion = null) }
+			for (vUci in vLine.moves) {
+				delay(kLineStepMs)
+				// Suite du moteur illisible dans la position : lecture arrêtée là.
+				try {
+					play(Move.fromUci(vUci))
+				} catch (_: IllegalArgumentException) {
+					return@launch
+				}
+			}
+		}
+	}
+
+	/**
+	 * Arrête la lecture de la suite du moteur (la position atteinte reste affichée).
+	 */
+	private fun stopBestLine() {
+		lineJob?.cancel()
+		lineJob = null
 	}
 
 	/**
@@ -450,6 +497,9 @@ class AnalysisViewModel(private val container: AppContainer, private val gameId:
 	}
 
 	companion object {
+		/** Intervalle entre deux coups de la suite jouée depuis le commentaire. */
+		private const val kLineStepMs = 1_000L
+
 		/**
 		 * Retourne la fabrique du ViewModel.
 		 */
